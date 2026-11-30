@@ -685,6 +685,11 @@
           </button>
         </li>
         <li>
+          <button type="button" onclick="openCeklis(); closeMobileNav();">
+            <span class="ico">&#9745;&#65039;</span> <span class="lbl">Cetak Ceklis Wawancara</span>
+          </button>
+        </li>
+        <li>
           <button type="button" onclick="openQueue(); closeMobileNav();">
             <span class="ico">&#128232;</span> <span class="lbl">Antrian Kirim WA</span>
           </button>
@@ -868,6 +873,7 @@
           </h3>
           <div style="display:flex;gap:6px;flex-wrap:wrap">
             <button type="button" class="btn-action btn-plain" onclick="openAbsensi()">&#128424; Daftar Hadir</button>
+            <button type="button" class="btn-action btn-plain" onclick="openCeklis()">&#9745;&#65039; Ceklis Wawancara</button>
             <button type="button" class="btn-action btn-plain" id="btnFilterCatatan" onclick="quickFilter('ada_catatan')">&#128204; Ada Catatan (<span id="statCatatanCount">0</span>)</button>
             <button type="button" class="btn-action btn-plain" id="btnFilterH1" onclick="openH1()">&#128276; Pengingat H-1</button>
           </div>
@@ -1099,6 +1105,47 @@
     </div>
   </div>
 
+  <!-- MODAL CEKLIS WAWANCARA -->
+  <div class="modal-overlay" id="modalCeklis">
+    <div class="modal-content" style="max-width:640px">
+      <div class="modal-header">
+        <h3>&#9745;&#65039; Cetak Ceklis Wawancara</h3>
+        <button class="modal-close" type="button" onclick="closeModal('modalCeklis')" aria-label="Tutup">&times;</button>
+      </div>
+
+      <div class="abs-block">
+        <h4>1. Jenis wawancara</h4>
+        <label class="abs-opt"><input type="radio" name="ckJenis" value="ortu" checked onchange="ckRefill()"> Wawancara Orang Tua Calon Murid</label>
+        <label class="abs-opt"><input type="radio" name="ckJenis" value="murid" onchange="ckRefill()"> Wawancara Calon Murid</label>
+      </div>
+
+      <div class="abs-block">
+        <h4>2. Data yang dicetak</h4>
+        <div class="abs-row" style="margin-top:0">
+          <div class="filter-group" style="flex:1;min-width:200px"><label for="ckTgl">Tanggal</label><select id="ckTgl" onchange="ckUpdate()"><option value="">-- Semua tanggal --</option></select></div>
+          <div class="filter-group" style="flex:1;min-width:200px"><label for="ckPw">Pewawancara</label><select id="ckPw" onchange="ckUpdate()"><option value="">-- Semua --</option></select></div>
+        </div>
+        <div class="abs-row">
+          <div class="filter-group" style="min-width:140px"><label for="ckGel">Gelombang</label><select id="ckGel" onchange="ckUpdate()"><option value="">-- Semua --</option></select></div>
+          <div class="filter-group" style="min-width:140px"><label for="ckSesi">Sesi</label><select id="ckSesi" onchange="ckUpdate()"><option value="">-- Semua --</option></select></div>
+        </div>
+      </div>
+
+      <div class="abs-block">
+        <h4>3. Tampilan</h4>
+        <label class="abs-opt"><input type="checkbox" id="ckIsi" checked> Isi kolom Keterangan dengan catatan jadwal peserta</label>
+        <label class="abs-opt"><input type="checkbox" id="ckTandai" checked> Beri warna kuning pada baris peserta yang punya catatan</label>
+        <label class="abs-opt"><input type="checkbox" id="ckPerHal"> Satu pewawancara per halaman</label>
+      </div>
+
+      <div id="ckInfo" style="font-size:12px;font-weight:600;color:#334155;min-height:16px"></div>
+      <div class="modal-foot">
+        <button class="btn-action btn-presensi" type="button" onclick="cetakCeklis()">&#128424; Cetak Ceklis</button>
+        <button class="btn-action btn-plain" type="button" onclick="closeModal('modalCeklis')">Tutup</button>
+      </div>
+    </div>
+  </div>
+
   <!-- MODAL DAFTAR HADIR -->
   <div class="modal-overlay" id="modalAbsensi">
     <div class="modal-content" style="max-width:720px">
@@ -1142,10 +1189,10 @@
           <div class="filter-group" style="min-width:150px"><label for="absOrient">Orientasi kertas</label>
             <select id="absOrient" onchange="absUpdate()"><option value="portrait">Potret (A4)</option><option value="landscape">Lanskap (A4)</option></select>
           </div>
-          <div class="filter-group" style="min-width:150px"><label for="absRowH">Tinggi baris</label>
-            <select id="absRowH"><option value="normal">Normal</option><option value="lega">Lega (ruang tanda tangan)</option></select>
-          </div>
+          <div class="filter-group" style="flex:1;min-width:230px"><label for="absAddr">Alamat / kontak pada kop (opsional)</label>
+            <input type="text" id="absAddr" maxlength="140" placeholder="Contoh: Jl. ..., Telp. ..." oninput="absUpdate()"></div>
         </div>
+        <div style="font-size:11px;color:var(--muted);margin-top:6px">Tinggi baris diatur otomatis agar setiap sesi muat dalam 1 halaman A4, dengan kolom tanda tangan selebar mungkin.</div>
       </div>
 
       <div id="absInfo" style="font-size:12px;font-weight:600;color:#334155;min-height:16px"></div>
@@ -2096,6 +2143,145 @@
       saveBlob([blob], XLSX_MIME, 'Data_SPMB_ASBP_' + (all ? 'Semua_Data' : 'Hasil_Filter') + '_' + dateStamp() + '.xlsx');
     }
 
+    /* ---------- Ceklis wawancara cetak ---------- */
+    var CK_PREF_KEY = 'spmb_ck_prefs_v1';
+
+    function ckJenis() { return document.querySelector('input[name="ckJenis"]:checked').value; }
+    function ckMenit(jam) {
+      var m = String(jam || '').match(/(\d{1,2})[:.](\d{2})/);
+      return m ? (+m[1]) * 60 + (+m[2]) : 99999;
+    }
+
+    // Semua peserta yang punya jadwal wawancara jenis ini (tanpa filter pilihan)
+    function ckBase() {
+      var id = ckJenis() === 'murid' ? 'wawancara_murid' : 'wawancara_ortu', out = [];
+      ROWS.forEach(function (r) {
+        var j = (r.jadwal || []).filter(function (x) { return x.id === id; })[0];
+        var pw = ckJenis() === 'murid' ? r.pMurid : r.pOrtu;
+        if (!j || !(j.tgl || j.jam || j.tempat || pw)) return;
+        var ymd = parseTgl(j.tgl);
+        out.push({ r: r, jam: j.jam || '', ruang: j.tempat || '', pw: pw || '', ymd: ymd, tglKey: ymd || String(j.tgl || ''), tglRaw: String(j.tgl || '') });
+      });
+      return out;
+    }
+
+    function ckItems() {
+      var tgl = $('ckTgl').value, pw = $('ckPw').value, gel = $('ckGel').value, sesi = $('ckSesi').value;
+      return ckBase().filter(function (x) {
+        return (!tgl || x.tglKey === tgl) && (!pw || x.pw === pw) && (!gel || x.r.gel === gel) && (!sesi || x.r.sesi === sesi);
+      });
+    }
+
+    function ckRefill() {
+      var base = ckBase(), tg = {}, pws = {}, gel = {}, ses = {};
+      base.forEach(function (x) { if (x.tglKey) tg[x.tglKey] = x.ymd ? fmtTglID(x.ymd) : x.tglRaw; if (x.pw) pws[x.pw] = 1; });
+      ROWS.forEach(function (r) { if (r.gel) gel[r.gel] = 1; if (r.sesi) ses[r.sesi] = 1; });
+      var curT = $('ckTgl').value;
+      var keys = Object.keys(tg).sort();
+      $('ckTgl').innerHTML = '<option value="">-- Semua tanggal --</option>' + keys.map(function (k) {
+        return '<option value="' + esc(k) + '">' + esc(tg[k]) + '</option>';
+      }).join('');
+      if (keys.indexOf(curT) >= 0) $('ckTgl').value = curT;
+      var curP = $('ckPw').value;
+      fillSelect('ckPw', pws, '-- Semua --');
+      if (pws[curP]) $('ckPw').value = curP;
+      fillSelect('ckGel', gel, '-- Semua --');
+      fillSelect('ckSesi', ses, '-- Semua --');
+      ckUpdate();
+    }
+
+    function openCeklis() {
+      var pref = {};
+      try { pref = JSON.parse(lsGet(CK_PREF_KEY) || '{}') || {}; } catch (e) { pref = {}; }
+      $('ckIsi').checked = pref.isi !== false;
+      $('ckTandai').checked = pref.tandai !== false;
+      $('ckPerHal').checked = !!pref.perHal;
+      $('ckTgl').value = ''; $('ckPw').value = '';
+      $('ckGel').value = $('filterGelombang').value || ''; $('ckSesi').value = $('filterSesi').value || '';
+      $('modalCeklis').style.display = 'flex';
+      ckRefill();
+      $('ckGel').value = $('filterGelombang').value || ''; $('ckSesi').value = $('filterSesi').value || '';
+      ckUpdate();
+    }
+
+    function ckUpdate() {
+      var items = ckItems();
+      var pws = {}, kurang = 0;
+      items.forEach(function (x) { pws[x.pw || '-'] = 1; if (!x.jam || !x.ruang || !x.pw) kurang++; });
+      var info = items.length + ' peserta, ' + Object.keys(pws).length + ' pewawancara.';
+      if (!items.length) info = '⚠️ Tidak ada jadwal wawancara pada pilihan ini.';
+      else if (kurang) info += ' ⚠️ ' + kurang + ' peserta belum lengkap (jam, ruang, atau pewawancara kosong); tetap dicetak dengan tanda "-".';
+      $('ckInfo').textContent = info;
+    }
+
+    function cetakCeklis() {
+      var items = ckItems();
+      if (!items.length) { toast('Tidak ada jadwal wawancara pada pilihan ini.', 'err'); return; }
+      var jenis = ckJenis(), isi = $('ckIsi').checked, tandai = $('ckTandai').checked, perHal = $('ckPerHal').checked;
+      lsSet(CK_PREF_KEY, JSON.stringify({ isi: isi, tandai: tandai, perHal: perHal }));
+      var judul = jenis === 'murid' ? 'CEKLIS WAWANCARA CALON MURID' : 'CEKLIS WAWANCARA ORANG TUA CALON MURID';
+      var kolNama = jenis === 'murid' ? 'Calon murid' : 'Orang tua dari';
+
+      // Bagian per tanggal -> blok per (ruang, pewawancara) -> baris urut waktu
+      var secMap = Object.create(null), secKeys = [];
+      items.forEach(function (x) {
+        var s = secMap[x.tglKey];
+        if (!s) { s = secMap[x.tglKey] = { key: x.tglKey, label: x.ymd ? fmtTglID(x.ymd) : x.tglRaw, blocks: Object.create(null) }; secKeys.push(x.tglKey); }
+        var bk = (x.ruang || '-') + '|' + (x.pw || '-');
+        (s.blocks[bk] = s.blocks[bk] || { ruang: x.ruang || '-', pw: x.pw || '-', rows: [] }).rows.push(x);
+      });
+      secKeys.sort();
+
+      var css = '@page{size:A4 portrait;margin:12mm}*{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}' +
+        'html,body{margin:0;padding:0}body{font-family:Arial,sans-serif;color:#000;font-size:11px}' +
+        '.sec + .sec{page-break-before:always}.pb{page-break-before:always}' +
+        '.jdl{text-align:center;font-weight:bold;font-size:13.5px;line-height:1.45}' +
+        '.tgl{text-align:center;font-size:11.5px;margin:3px 0 0}' +
+        'table{width:100%;border-collapse:collapse;table-layout:fixed;margin-top:3mm}thead{display:table-header-group}' +
+        'tbody{page-break-inside:avoid;break-inside:avoid}tbody.mulai tr:first-child td{border-top:2px solid #000}tbody.mulai:last-of-type tr:last-child td{border-bottom:2px solid #000}' +
+        'th{background:#bfbfbf;border:1px solid #000;font-size:11.5px;height:11mm;text-align:center;vertical-align:middle;padding:0 4px}' +
+        'td{border:1px solid #777;height:7mm;padding:0 5px;vertical-align:middle;line-height:1.2;overflow-wrap:anywhere}' +
+        'td.c-no{text-align:center;padding:0}td.c-wkt{text-align:center;white-space:nowrap}td.c-rg{text-align:center;font-weight:normal}' +
+        'td.c-pw{text-align:center;padding:2px}td.c-ck{text-align:center;font-size:15px;padding:0}' +
+        '.v{writing-mode:vertical-rl;transform:rotate(180deg);display:inline-block;white-space:nowrap;font-size:11px}' +
+        '.h{font-size:10px;line-height:1.25}' +
+        'tr.cat td.c-nm,tr.cat td.c-wkt{background:#ffff00}';
+      var colgroup = '<colgroup><col style="width:9mm"><col><col style="width:30mm"><col style="width:17mm"><col style="width:22mm"><col style="width:14mm"><col style="width:38mm"></colgroup>';
+      var thead = '<thead><tr><th>No.</th><th>' + esc(kolNama) + '</th><th>Waktu</th><th>Ruang</th><th>Pewawancara</th><th>Ceklis</th><th>Keterangan</th></tr></thead>';
+
+      var body = secKeys.map(function (sk) {
+        var s = secMap[sk];
+        var blocks = Object.keys(s.blocks).map(function (k) { return s.blocks[k]; })
+          .sort(function (a, b) { return cmp(a.ruang, b.ruang) || cmp(a.pw, b.pw); });
+        var tbodies = blocks.map(function (bl, bi) {
+          bl.rows.sort(function (a, b) { return ckMenit(a.jam) - ckMenit(b.jam) || cmp(a.r.nama, b.r.nama); });
+          var n = bl.rows.length;
+          var pwCell = (n >= 4) ? '<div class="v">' + esc(bl.pw) + '</div>' : '<div class="h">' + esc(bl.pw) + '</div>';
+          var trs = bl.rows.map(function (x, i) {
+            var cat = x.r.catatan || '';
+            return '<tr' + ((tandai && cat) ? ' class="cat"' : '') + '>' +
+              '<td class="c-no">' + (i + 1) + '</td>' +
+              '<td class="c-nm">' + esc(x.r.nama) + '</td>' +
+              '<td class="c-wkt">' + esc(x.jam || '-') + '</td>' +
+              (i === 0 ? '<td class="c-rg" rowspan="' + n + '">' + esc(bl.ruang) + '</td><td class="c-pw" rowspan="' + n + '">' + pwCell + '</td>' : '') +
+              '<td class="c-ck">☐</td>' +
+              '<td class="c-kt">' + esc(isi ? cat : '') + '</td></tr>';
+          }).join('');
+          return '<tbody class="mulai' + ((perHal && bi > 0) ? ' pb' : '') + '">' + trs + '</tbody>';
+        }).join('');
+        return '<div class="sec"><div class="jdl">' + esc(judul) + '<br>SPMB ' + esc(CFG.sekolah.toUpperCase()) + ' TA ' + esc(String(CFG.ta).replace('/', '-')) + '</div>' +
+          (s.label ? '<div class="tgl">' + esc(s.label) + '</div>' : '') +
+          '<table>' + colgroup + thead + tbodies + '</table></div>';
+      }).join('');
+
+      var w = window.open('', '_blank', 'width=1000,height=900');
+      if (!w) { toast('Pop-up diblokir browser. Izinkan pop-up untuk situs ini, lalu coba lagi.', 'err'); return; }
+      w.document.open();
+      w.document.write('<!DOCTYPE html><html><head><meta charset="utf-8"><title>' + esc(judul) + '</title><style>' + css + '</style></head><body>' + body +
+        '<script>window.addEventListener("load",function(){setTimeout(function(){window.focus();window.print();},250);});</' + 'script></body></html>');
+      w.document.close();
+    }
+
     /* ---------- Daftar hadir cetak ---------- */
     var ABS_PREF_KEY = 'spmb_abs_prefs_v1';
     var _lsMem = {};
@@ -2110,7 +2296,7 @@
     }
     var ABS_COLS = [
       { k: 'urut', g: 'Data peserta', label: 'No. urut', head: 'No', cls: 'c-urut', def: true },
-      { k: 'no', g: 'Data peserta', label: 'No. Calon Murid', head: 'No. Calon Murid', get: function (r) { return r.no; }, def: true },
+      { k: 'no', g: 'Data peserta', label: 'No. Calon Murid', head: 'No. Calon Murid', cls: 'c-no', get: function (r) { return r.no; }, def: true },
       { k: 'nama', g: 'Data peserta', label: 'Nama Calon Murid', head: 'Nama Calon Murid', get: function (r) { return r.nama; }, def: true },
       { k: 'sekolah', g: 'Data peserta', label: 'Asal Sekolah', head: 'Asal Sekolah', get: function (r) { return r.sekolah; }, def: true },
       { k: 'gelsesi', g: 'Data peserta', label: 'Gelombang / Sesi', head: 'Gel / Sesi', get: function (r) { return 'Gel ' + (r.gel || '-') + ' / Sesi ' + (r.sesi || '-'); } },
@@ -2167,7 +2353,7 @@
       $('absTitle').value = pref.title || 'Daftar Hadir Tes SPMB';
       $('absNote').value = '';
       $('absOrient').value = pref.orient || 'portrait';
-      $('absRowH').value = pref.rowh || 'normal';
+      $('absAddr').value = pref.addr || '';
       document.querySelector('input[name="absSrc"][value="pilih"]').checked = true;
       $('modalAbsensi').style.display = 'flex';
       absUpdate();
@@ -2189,6 +2375,18 @@
       return list;
     }
 
+    // Tinggi halaman terpakai (mm) untuk kop, judul, header tabel, dan catatan kaki
+    var ABS_OVERHEAD_MM = 66, ABS_MIN_ROW_MM = 6.5, ABS_MAX_ROW_MM = 14;
+    function absPageMm(orient) { return orient === 'landscape' ? 186 : 273; }
+    function absCapacity(orient) { return Math.floor((absPageMm(orient) - ABS_OVERHEAD_MM) / ABS_MIN_ROW_MM); }
+    function absGroupSizes() {
+      var rows = absRows();
+      if (!$('absSplit').checked) return [rows.length];
+      var m = Object.create(null);
+      rows.forEach(function (r) { var k = (r.gel || '-') + '|' + (r.sesi || '-'); m[k] = (m[k] || 0) + 1; });
+      return Object.keys(m).map(function (k) { return m[k]; });
+    }
+
     function absUpdate() {
       var src = document.querySelector('input[name="absSrc"]:checked').value;
       $('absGel').disabled = $('absSesi').disabled = (src === 'filter');
@@ -2197,7 +2395,12 @@
       var info = rows.length + ' peserta, ' + cols.length + ' kolom.';
       if (!cols.length) info = '⚠️ Pilih minimal satu kolom.';
       else if (!rows.length) info = '⚠️ Tidak ada peserta pada pilihan ini.';
-      else if (cols.length > 7 && $('absOrient').value === 'portrait') info += ' Kolom cukup banyak, disarankan orientasi Lanskap.';
+      else {
+        var cap = absCapacity($('absOrient').value), maxN = Math.max.apply(null, absGroupSizes());
+        if (maxN > cap) info += ' \u26A0\uFE0F Sesi terbesar (' + maxN + ' peserta) melebihi kapasitas 1 halaman (' + cap + ' baris), akan berlanjut ke halaman berikutnya.' +
+          ($('absOrient').value === 'landscape' ? ' Coba orientasi Potret.' : '');
+        else if (cols.length > 8 && $('absOrient').value === 'portrait') info += ' Kolom cukup banyak, disarankan orientasi Lanskap.';
+      }
       $('absInfo').textContent = info;
     }
 
@@ -2205,10 +2408,10 @@
       var rows = absRows(), cols = absSelectedCols();
       if (!rows.length) { toast('Tidak ada peserta pada pilihan ini.', 'err'); return; }
       if (!cols.length) { toast('Pilih minimal satu kolom.', 'err'); return; }
-      var split = $('absSplit').checked, orient = $('absOrient').value, rowh = $('absRowH').value;
+      var split = $('absSplit').checked, orient = $('absOrient').value, addr = $('absAddr').value.trim();
       var title = $('absTitle').value.trim() || 'Daftar Hadir Tes SPMB', note = $('absNote').value.trim();
       lsSet(ABS_PREF_KEY, JSON.stringify({
-        cols: cols.map(function (c) { return c.k; }), split: split, sort: $('absSort').value, title: title, orient: orient, rowh: rowh
+        cols: cols.map(function (c) { return c.k; }), split: split, sort: $('absSort').value, title: title, orient: orient, addr: addr
       }));
 
       var groups = [];
@@ -2230,20 +2433,32 @@
         groups = [{ label: lbl, rows: rows }];
       }
 
-      var rh = (rowh === 'lega') ? 34 : 22;
+      var maxN = Math.max.apply(null, groups.map(function (g) { return g.rows.length; }));
+      var availMm = absPageMm(orient) - ABS_OVERHEAD_MM;
+      var rhMm = Math.max(ABS_MIN_ROW_MM, Math.min(ABS_MAX_ROW_MM, availMm / (maxN + 0.2)));
+      rhMm = Math.floor(rhMm * 10) / 10;
+      // Lebar kolom tanda tangan menyesuaikan jumlah kolom data agar teks tidak terbungkus dan baris tetap muat
+      var dataCols = cols.filter(function (c) { return !c.manual && c.k !== 'urut'; }).length;
+      var ttdMm = (dataCols <= 3 ? 70 : dataCols <= 5 ? 58 : 44) + (orient === 'landscape' ? 25 : 0);
+      var fs = (rhMm < 8 || cols.length > 7) ? 9.5 : 11;
       var css = '@page{size:A4 ' + orient + ';margin:12mm}*{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}' +
-        'body{margin:0;font-family:Arial,sans-serif;color:#111;font-size:11px}' +
+        'html,body{margin:0;padding:0}body{font-family:Arial,sans-serif;color:#111;font-size:' + fs + 'px}' +
         '.sec + .sec{page-break-before:always}' +
-        '.kop{text-align:center;border-bottom:3px double #005a4f;padding-bottom:6px;margin-bottom:8px}' +
-        '.kop .s{font-size:15px;font-weight:bold;color:#005a4f}.kop .t{font-size:11px;color:#444}' +
-        '.jdl{text-align:center;font-size:14px;font-weight:bold;text-transform:uppercase;margin:6px 0 2px}' +
-        '.meta{text-align:center;font-size:11.5px;margin-bottom:8px;color:#333}' +
+        '.kop{display:flex;align-items:center;gap:10px;border-bottom:3px double #005a4f;padding-bottom:3mm;margin-bottom:3mm}' +
+        '.kop .lg{width:22mm;height:22mm;object-fit:contain;flex:none}.kop .sp{width:22mm;flex:none}' +
+        '.kop .kt{flex:1;text-align:center;line-height:1.35}' +
+        '.kop .s{font-size:16px;font-weight:bold;color:#005a4f;text-transform:uppercase;letter-spacing:.3px}' +
+        '.kop .t{font-size:11.5px;color:#222}.kop .a{font-size:10px;color:#555;margin-top:1px}' +
+        '.jdl{text-align:center;font-size:14px;font-weight:bold;text-transform:uppercase;margin:0 0 1mm}' +
+        '.meta{text-align:center;font-size:11px;margin-bottom:2.5mm;color:#333}' +
         'table{width:100%;border-collapse:collapse}thead{display:table-header-group}tr{page-break-inside:avoid}' +
-        'th{background:#e0f2f1;border:1px solid #333;padding:5px 6px;font-size:10.5px;text-align:center}' +
-        'td{border:1px solid #333;padding:3px 6px;vertical-align:middle;height:' + rh + 'px;word-break:break-word}' +
-        '.c-urut{width:30px;text-align:center}.c-box{width:48px;text-align:center;font-size:16px}.c-ttd{width:140px}.c-ket{width:120px}' +
-        '.ft{margin-top:8px;font-size:9.5px;color:#666;text-align:right}';
+        'th{background:#e0f2f1;border:1px solid #333;padding:0 6px;height:8mm;font-size:10.5px;text-align:center;vertical-align:middle}' +
+        'td{border:1px solid #333;padding:0 6px;vertical-align:middle;height:' + rhMm + 'mm;line-height:1.2;word-break:break-word}' +
+        '.c-urut{width:9mm;text-align:center;padding:0}.c-box{width:14mm;text-align:center}td.c-box{font-size:16px}td.c-no{white-space:nowrap}' +
+        '.c-ttd{width:' + ttdMm + 'mm}.c-ket{width:' + (cols.length > 7 ? 22 : 30) + 'mm}' +
+        '.ft{margin-top:2mm;font-size:9px;color:#666;text-align:right}';
       var stamp = new Date().toLocaleString('id-ID');
+      var logo = String(CFG.logo || '').trim();
       var body = groups.map(function (grp) {
         var meta = [grp.label, grp.rows.length + ' peserta', note].filter(Boolean).join('  •  ');
         var th = cols.map(function (c) { return '<th' + (c.cls ? ' class="' + c.cls + '"' : '') + '>' + esc(c.head) + '</th>'; }).join('');
@@ -2253,7 +2468,11 @@
             return '<td' + (c.cls ? ' class="' + c.cls + '"' : '') + '>' + esc(v) + '</td>';
           }).join('') + '</tr>';
         }).join('');
-        return '<div class="sec"><div class="kop"><div class="s">' + esc(CFG.sekolah) + '</div><div class="t">Seleksi Penerimaan Murid Baru (SPMB) T.A ' + esc(CFG.ta) + '</div></div>' +
+        return '<div class="sec"><div class="kop">' +
+            (logo ? '<img class="lg" src="' + esc(logo) + '" alt="Logo" onerror="this.style.visibility=\'hidden\'">' : '<div class="sp"></div>') +
+            '<div class="kt"><div class="s">' + esc(CFG.sekolah) + '</div>' +
+            '<div class="t">Panitia Seleksi Penerimaan Murid Baru (SPMB) Tahun Ajaran ' + esc(CFG.ta) + '</div>' +
+            (addr ? '<div class="a">' + esc(addr) + '</div>' : '') + '</div><div class="sp"></div></div>' +
           '<div class="jdl">' + esc(title) + '</div><div class="meta">' + esc(meta) + '</div>' +
           '<table><thead><tr>' + th + '</tr></thead><tbody>' + trs + '</tbody></table>' +
           '<div class="ft">Dicetak ' + esc(stamp) + ' &middot; Panitia SPMB</div></div>';
@@ -2263,7 +2482,9 @@
       if (!w) { toast('Pop-up diblokir browser. Izinkan pop-up untuk situs ini, lalu coba lagi.', 'err'); return; }
       w.document.open();
       w.document.write('<!DOCTYPE html><html><head><meta charset="utf-8"><title>' + esc(title) + '</title><style>' + css + '</style></head><body>' + body +
-        '<script>window.addEventListener("load",function(){setTimeout(function(){window.focus();window.print();},250);});</' + 'script></body></html>');
+        '<script>window.addEventListener("load",function(){var done=false;function go(){if(done)return;done=true;setTimeout(function(){window.focus();window.print();},150);}' +
+        'var im=Array.prototype.slice.call(document.images),n=im.filter(function(i){return !i.complete;}).length;' +
+        'if(!n)return go();im.forEach(function(i){if(!i.complete){i.addEventListener("load",function(){if(--n<=0)go();});i.addEventListener("error",function(){if(--n<=0)go();});}});setTimeout(go,4000);});</' + 'script></body></html>');
       w.document.close();
     }
 
