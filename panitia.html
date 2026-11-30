@@ -518,6 +518,39 @@
     .pw-hint { font-size: 11.5px; color: #64748b; margin-top: 2px; }
     .pw-hint.ok { color: #059669; font-weight: 600; }
 
+    /* ---------- TABEL PADAT ---------- */
+    #tableBody td { padding: 6px 10px; }
+    .table-container { max-height: 74vh; }
+    .cell-peserta .nama-siswa { margin-top: 0; line-height: 1.3; }
+    .cell-peserta .asal-sek { margin-top: 1px; line-height: 1.3; }
+    .cell-sesi .pw-info {
+      margin-top: 1px; max-width: 270px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .resp-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .resp-row .status-select { width: auto; max-width: 112px; padding: 3px 5px; }
+    .chip-row { display: flex; gap: 5px; margin-top: 4px; }
+    .act-chip {
+      font-size: 10.5px; line-height: 1.5; padding: 0 7px; border-radius: 999px;
+      border: 1px solid var(--border); color: #94a3b8; background: var(--surface); white-space: nowrap;
+    }
+    .act-chip.on { color: #047857; border-color: #A7F3D0; background: #ECFDF5; font-weight: 700; }
+    .action-row.nowrap { flex-wrap: nowrap; align-items: center; }
+    .btn-ico { padding: 5px 8px; font-size: 13px; line-height: 1; }
+    .cat-box { -webkit-line-clamp: 2; max-width: 190px; }
+
+    /* ---------- DAFTAR HADIR ---------- */
+    .abs-block { border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; margin-bottom: 10px; }
+    .abs-block h4 { margin: 0 0 8px; font-size: 12.5px; color: var(--primary); }
+    .abs-row { display: flex; gap: 10px; flex-wrap: wrap; align-items: flex-end; margin-top: 6px; }
+    .abs-cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px 14px; }
+    .abs-grp {
+      grid-column: 1 / -1; font-size: 10.5px; font-weight: 700; letter-spacing: .4px;
+      text-transform: uppercase; color: var(--muted); margin-top: 6px;
+    }
+    #modalAbsensi .modal-foot { position: sticky; bottom: -21px; background: #fff; padding: 10px 0 2px; border-top: 1px solid #e2e8f0; margin-top: 12px; }
+    .abs-chk { display: flex; gap: 7px; align-items: center; font-size: 12.5px; cursor: pointer; }
+    .abs-opt { display: flex; gap: 7px; align-items: center; font-size: 12.5px; margin: 3px 0; cursor: pointer; }
+
     /* ---------- GRAFIK PER SESI ---------- */
     .sesi-chart { display: flex; flex-direction: column; gap: 4px; }
     .sesi-row {
@@ -546,6 +579,8 @@
       .detail-grid { grid-template-columns: 1fr; }
       .hide-mobile { display: none; }
       .sesi-row { grid-template-columns: 1fr; gap: 4px; }
+      .abs-cols { grid-template-columns: 1fr; }
+      .action-row.nowrap { flex-wrap: wrap; }
     }
   </style>
 </head>
@@ -642,6 +677,11 @@
         <li>
           <button type="button" onclick="openRekapSekolah(); closeMobileNav();">
             <span class="ico">&#127979;</span> <span class="lbl">Rekap Asal Sekolah</span>
+          </button>
+        </li>
+        <li>
+          <button type="button" onclick="openAbsensi(); closeMobileNav();">
+            <span class="ico">&#128221;</span> <span class="lbl">Cetak Daftar Hadir</span>
           </button>
         </li>
         <li>
@@ -827,6 +867,7 @@
             <span class="sync-badge" id="lastSyncBadge">Sync: -</span>
           </h3>
           <div style="display:flex;gap:6px;flex-wrap:wrap">
+            <button type="button" class="btn-action btn-plain" onclick="openAbsensi()">&#128424; Daftar Hadir</button>
             <button type="button" class="btn-action btn-plain" id="btnFilterCatatan" onclick="quickFilter('ada_catatan')">&#128204; Ada Catatan (<span id="statCatatanCount">0</span>)</button>
             <button type="button" class="btn-action btn-plain" id="btnFilterH1" onclick="openH1()">&#128276; Pengingat H-1</button>
           </div>
@@ -835,12 +876,11 @@
           <table>
             <thead>
               <tr>
-                <th style="width:24%">Calon Murid &amp; Asal Sekolah</th>
-                <th style="width:18%">Catatan Perubahan Jadwal</th>
-                <th style="width:17%">Gel / Sesi &amp; Pewawancara</th>
-                <th style="width:9%">Portal Ortu</th>
-                <th style="width:13%">Respon &amp; Hadir</th>
-                <th style="width:19%">Aksi &amp; Kirim WA</th>
+                <th style="width:23%">Calon Murid &amp; Asal Sekolah</th>
+                <th style="width:21%">Gel / Sesi &amp; Pewawancara</th>
+                <th style="width:15%">Catatan Jadwal</th>
+                <th style="width:19%">Respon, Hadir &amp; Aktivitas</th>
+                <th style="width:22%">Aksi &amp; Kirim WA</th>
               </tr>
             </thead>
             <tbody id="tableBody"></tbody>
@@ -1055,6 +1095,64 @@
         <button id="qSend" class="btn-action btn-presensi" type="button" onclick="queueSend()">&#9654; Kirim berikutnya</button>
         <button id="qSkip" class="btn-action btn-plain" type="button" onclick="queueSkip()">Lewati</button>
         <button class="btn-action btn-plain" type="button" onclick="closeModal('modalQueue')">Tutup</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL DAFTAR HADIR -->
+  <div class="modal-overlay" id="modalAbsensi">
+    <div class="modal-content" style="max-width:720px">
+      <div class="modal-header">
+        <h3>&#128424; Cetak Daftar Hadir</h3>
+        <button class="modal-close" type="button" onclick="closeModal('modalAbsensi')" aria-label="Tutup">&times;</button>
+      </div>
+
+      <div class="abs-block">
+        <h4>1. Peserta yang dicetak</h4>
+        <label class="abs-opt"><input type="radio" name="absSrc" value="pilih" checked onchange="absUpdate()"> Pilih gelombang &amp; sesi</label>
+        <div class="abs-row" id="absPilih">
+          <div class="filter-group" style="min-width:140px"><label for="absGel">Gelombang</label><select id="absGel" onchange="absUpdate()"><option value="">-- Semua --</option></select></div>
+          <div class="filter-group" style="min-width:140px"><label for="absSesi">Sesi</label><select id="absSesi" onchange="absUpdate()"><option value="">-- Semua --</option></select></div>
+        </div>
+        <label class="abs-opt" style="margin-top:8px"><input type="radio" name="absSrc" value="filter" onchange="absUpdate()"> Hasil filter tabel saat ini (<span id="absFilterCount">0</span> peserta)</label>
+        <div class="abs-row">
+          <div class="filter-group" style="min-width:170px"><label for="absSort">Urutkan</label>
+            <select id="absSort" onchange="absUpdate()">
+              <option value="no">No. Calon Murid</option>
+              <option value="nama">Nama Calon Murid (A-Z)</option>
+              <option value="sekolah">Asal Sekolah (A-Z)</option>
+            </select>
+          </div>
+          <label class="abs-opt" style="padding-bottom:8px"><input type="checkbox" id="absSplit" checked onchange="absUpdate()"> Satu halaman per gelombang / sesi</label>
+        </div>
+      </div>
+
+      <div class="abs-block">
+        <h4>2. Kolom yang dicetak</h4>
+        <div class="abs-cols" id="absCols"></div>
+      </div>
+
+      <div class="abs-block">
+        <h4>3. Tampilan</h4>
+        <div class="abs-row" style="margin-top:0">
+          <div class="filter-group" style="flex:2;min-width:200px"><label for="absTitle">Judul</label><input type="text" id="absTitle" maxlength="80" value="Daftar Hadir Tes SPMB"></div>
+          <div class="filter-group" style="flex:2;min-width:200px"><label for="absNote">Keterangan (mis. tanggal / kegiatan)</label><input type="text" id="absNote" maxlength="100" placeholder="Contoh: Psikotes, Sabtu 9 Januari 2027"></div>
+        </div>
+        <div class="abs-row">
+          <div class="filter-group" style="min-width:150px"><label for="absOrient">Orientasi kertas</label>
+            <select id="absOrient" onchange="absUpdate()"><option value="portrait">Potret (A4)</option><option value="landscape">Lanskap (A4)</option></select>
+          </div>
+          <div class="filter-group" style="min-width:150px"><label for="absRowH">Tinggi baris</label>
+            <select id="absRowH"><option value="normal">Normal</option><option value="lega">Lega (ruang tanda tangan)</option></select>
+          </div>
+        </div>
+      </div>
+
+      <div id="absInfo" style="font-size:12px;font-weight:600;color:#334155;min-height:16px"></div>
+      <div class="modal-foot">
+        <button class="btn-action btn-presensi" type="button" onclick="cetakAbsensi()">&#128424; Cetak Daftar Hadir</button>
+        <button class="btn-action btn-plain" type="button" onclick="absResetCols()">Atur ulang kolom</button>
+        <button class="btn-action btn-plain" type="button" onclick="closeModal('modalAbsensi')">Tutup</button>
       </div>
     </div>
   </div>
@@ -1419,10 +1517,10 @@
     }
 
     function loadDashboard() {
-      $('tableBody').innerHTML = '<tr><td colspan="6" class="loading">Memuat data peserta... \u23F3</td></tr>';
+      $('tableBody').innerHTML = '<tr><td colspan="5" class="loading">Memuat data peserta... \u23F3</td></tr>';
       api('getDashboardData', [], function (res) {
         if (!res || !res.success) {
-          $('tableBody').innerHTML = '<tr><td colspan="6" class="err">Gagal memuat data: ' + esc(res && res.message) + '</td></tr>';
+          $('tableBody').innerHTML = '<tr><td colspan="5" class="err">Gagal memuat data: ' + esc(res && res.message) + '</td></tr>';
           return;
         }
         ROWS = res.rows || [];
@@ -1447,7 +1545,7 @@
         renderKonflik();
         filterData();
       }, function (err) {
-        $('tableBody').innerHTML = '<tr><td colspan="6" class="err">Gagal memuat data: ' + esc(err && err.message ? err.message : err) + '</td></tr>';
+        $('tableBody').innerHTML = '<tr><td colspan="5" class="err">Gagal memuat data: ' + esc(err && err.message ? err.message : err) + '</td></tr>';
       });
     }
 
@@ -1569,63 +1667,60 @@
       renderTable();
     }
 
+    function hadirShort(v) {
+      var m = String(v || '').match(/(\d{1,2}[:.]\d{2})\s*\)?\s*$/);
+      return 'Hadir' + (m ? ' ' + m[1] : '');
+    }
+
     function rowHtml(r) {
       var no = esc(r.no);
       var sk = statusKey(r.statusRespon);
       var stClass = sk === 'SIAP' ? ' st-siap' : (sk === 'Terbaca' ? ' st-terbaca' : (sk === 'Terkirim' ? ' st-terkirim' : ''));
       var opts = [
-        ['Belum', '\u23F3 Belum'],
-        ['Terkirim', '\uD83D\uDCE4 Terkirim'],
-        ['Terbaca', '\uD83D\uDC41\uFE0F Terbaca'],
-        ['SIAP', '\u2705 SIAP']
+        ['Belum', '⏳ Belum'],
+        ['Terkirim', '📤 Terkirim'],
+        ['Terbaca', '👁️ Terbaca'],
+        ['SIAP', '✅ SIAP']
       ];
       var sel = '<select class="status-select' + stClass + '" data-act="status" data-no="' + no + '">' + opts.map(function (o) {
         return '<option value="' + o[0] + '"' + (sk === o[0] ? ' selected' : '') + '>' + o[1] + '</option>';
       }).join('') + '</select>';
 
-      var hadir = isHadir(r)
-        ? '<span class="badge badge-success" style="margin-top:5px">' + esc(r.hadir) + '</span>'
-        : '<span class="badge badge-pending" style="margin-top:5px">Belum Hadir</span>';
+      var sudah = isHadir(r);
+      var hadir = sudah
+        ? '<span class="badge badge-success" title="' + esc(r.hadir) + '">&#10003; ' + esc(hadirShort(r.hadir)) + '</span>'
+        : '<span class="badge badge-pending">Belum hadir</span>';
 
       var catatanCell = r.catatan
-        ? '<div class="cat-box" data-act="catatan" data-no="' + no + '" title="Klik untuk ubah catatan">&#128204; ' + esc(r.catatan) + '</div>'
+        ? '<div class="cat-box" data-act="catatan" data-no="' + no + '" title="Klik untuk ubah catatan: ' + esc(r.catatan) + '">&#128204; ' + esc(r.catatan) + '</div>'
         : '<button type="button" class="cat-add-link" data-act="catatan" data-no="' + no + '">+ Catatan</button>';
 
-      var h = '<tr>';
-      h += '<td class="cell-peserta">' +
-           '<div class="no-id">' + no + '</div>' +
-           '<div class="nama-siswa">' + esc(r.nama) + '</div>' +
-           '<div class="asal-sek">' + esc(r.sekolah) + '</div>' +
-           '</td>';
+      var pw = (r.pOrtu || r.pMurid)
+        ? '<div class="pw-info" title="Ortu: ' + esc(r.pOrtu || '-') + ' | Murid: ' + esc(r.pMurid || '-') + '"><b>Ortu:</b> ' + esc(r.pOrtu || '-') + ' &middot; <b>Murid:</b> ' + esc(r.pMurid || '-') + '</div>'
+        : '<div class="pw-info" style="color:#94a3b8">Pewawancara belum diisi</div>';
 
-      h += '<td>' + catatanCell + '</td>';
-
-      h += '<td class="cell-sesi">' +
-           '<div class="gel-tag">Gel ' + esc(r.gel || '-') + ' / Sesi ' + esc(r.sesi || '-') + '</div>' +
-           '<div class="pw-info"><b>Ortu:</b> ' + esc(r.pOrtu || '-') + '<br><b>Murid:</b> ' + esc(r.pMurid || '-') + '</div>' +
-           '</td>';
-
-      h += '<td>' +
-           '<div class="act-pill">Cek: ' + (r.cek ? '<span class="act-yes">Ya</span>' : 'Belum') + '</div><br>' +
-           '<div class="act-pill">Kartu: ' + (r.kartu ? '<span class="act-yes">Ya</span>' : 'Belum') + '</div>' +
-           '</td>';
-
-      h += '<td>' + sel + '<br>' + hadir + '</td>';
-
-      h += '<td><div class="action-stack">' +
-           '<div class="action-row">' +
-             '<button class="btn-action btn-ghost" data-act="detail" data-no="' + no + '">&#128065; Detail</button>' +
-             '<button class="btn-action btn-ghost" data-act="jadwal" data-no="' + no + '">&#128197; Kartu</button>' +
-             (!isHadir(r) ? '<button class="btn-action btn-presensi" data-act="hadir" data-no="' + no + '" title="Catat kehadiran">&#10003; Hadir</button>' : '') +
-           '</div>' +
-           '<div class="action-row">' +
-             '<button class="btn-action btn-wa-yanda" data-act="wa" data-who="ayah" data-no="' + no + '"' + (r.waAyahN ? '' : ' disabled title="Nomor Ayah tidak tersedia"') + '>&#128172; Yanda</button>' +
-             '<button class="btn-action btn-wa-bunda" data-act="wa" data-who="ibu" data-no="' + no + '"' + (r.waIbuN ? '' : ' disabled title="Nomor Ibu tidak tersedia"') + '>&#128172; Bunda</button>' +
-           '</div>' +
-           '</div></td>';
-
-      h += '</tr>';
-      return h;
+      return '<tr>' +
+        '<td class="cell-peserta">' +
+          '<div class="nama-siswa">' + esc(r.nama) + '</div>' +
+          '<div class="asal-sek"><span class="no-id">' + no + '</span> &middot; ' + esc(r.sekolah) + '</div>' +
+        '</td>' +
+        '<td class="cell-sesi"><div class="gel-tag">Gel ' + esc(r.gel || '-') + ' / Sesi ' + esc(r.sesi || '-') + '</div>' + pw + '</td>' +
+        '<td>' + catatanCell + '</td>' +
+        '<td>' +
+          '<div class="resp-row">' + sel + hadir + '</div>' +
+          '<div class="chip-row">' +
+            '<span class="act-chip' + (r.cek ? ' on' : '') + '" title="' + esc(r.cek ? 'Terakhir cek jadwal: ' + r.cek : 'Orang tua belum membuka portal') + '">&#128269; Cek</span>' +
+            '<span class="act-chip' + (r.kartu ? ' on' : '') + '" title="' + esc(r.kartu ? 'Terakhir unduh/cetak kartu: ' + r.kartu : 'Kartu belum diunduh/dicetak') + '">&#128424; Kartu</span>' +
+          '</div>' +
+        '</td>' +
+        '<td><div class="action-row nowrap">' +
+          '<button class="btn-action btn-ghost btn-ico" data-act="detail" data-no="' + no + '" title="Detail peserta">&#128065;</button>' +
+          '<button class="btn-action btn-ghost btn-ico" data-act="jadwal" data-no="' + no + '" title="Lihat / cetak kartu tes">&#128197;</button>' +
+          (!sudah ? '<button class="btn-action btn-presensi" data-act="hadir" data-no="' + no + '" title="Catat kehadiran">&#10003; Hadir</button>' : '') +
+          '<button class="btn-action btn-wa-yanda" data-act="wa" data-who="ayah" data-no="' + no + '"' + (r.waAyahN ? ' title="Kirim WA ke Yanda"' : ' disabled title="Nomor Ayah tidak tersedia"') + '>&#128172; Yanda</button>' +
+          '<button class="btn-action btn-wa-bunda" data-act="wa" data-who="ibu" data-no="' + no + '"' + (r.waIbuN ? ' title="Kirim WA ke Bunda"' : ' disabled title="Nomor Ibu tidak tersedia"') + '>&#128172; Bunda</button>' +
+        '</div></td>' +
+      '</tr>';
     }
 
     function renderPagination(totalItems, totalPages, startIdx, endIdx) {
@@ -1658,7 +1753,7 @@
     function renderTable() {
       var tb = $('tableBody');
       if (!VIEW.length) {
-        tb.innerHTML = '<tr><td colspan="6" class="empty">Tidak ada data peserta yang cocok dengan filter.</td></tr>';
+        tb.innerHTML = '<tr><td colspan="5" class="empty">Tidak ada data peserta yang cocok dengan filter.</td></tr>';
         $('paginationBar').style.display = 'none';
         return;
       }
@@ -1999,6 +2094,177 @@
       var widths = [16, 26, 28, 10, 8, 16, 16, 24, 24, 14, 18, 22, 18, 18, 36];
       var blob = buildXlsx(EXPORT_HEADERS, exportMatrix(rows), 'Data SPMB', widths);
       saveBlob([blob], XLSX_MIME, 'Data_SPMB_ASBP_' + (all ? 'Semua_Data' : 'Hasil_Filter') + '_' + dateStamp() + '.xlsx');
+    }
+
+    /* ---------- Daftar hadir cetak ---------- */
+    var ABS_PREF_KEY = 'spmb_abs_prefs_v1';
+    var _lsMem = {};
+    function lsGet(k) { try { return localStorage.getItem(k) || ''; } catch (e) { return _lsMem[k] || ''; } }
+    function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (e) { _lsMem[k] = v; } }
+
+    function absStage(id) {
+      return function (r) {
+        var j = (r.jadwal || []).filter(function (x) { return x.id === id; })[0];
+        return j ? ((j.tgl || '-') + (j.jam ? ' (' + j.jam + ')' : '')) : '-';
+      };
+    }
+    var ABS_COLS = [
+      { k: 'urut', g: 'Data peserta', label: 'No. urut', head: 'No', cls: 'c-urut', def: true },
+      { k: 'no', g: 'Data peserta', label: 'No. Calon Murid', head: 'No. Calon Murid', get: function (r) { return r.no; }, def: true },
+      { k: 'nama', g: 'Data peserta', label: 'Nama Calon Murid', head: 'Nama Calon Murid', get: function (r) { return r.nama; }, def: true },
+      { k: 'sekolah', g: 'Data peserta', label: 'Asal Sekolah', head: 'Asal Sekolah', get: function (r) { return r.sekolah; }, def: true },
+      { k: 'gelsesi', g: 'Data peserta', label: 'Gelombang / Sesi', head: 'Gel / Sesi', get: function (r) { return 'Gel ' + (r.gel || '-') + ' / Sesi ' + (r.sesi || '-'); } },
+      { k: 'pOrtu', g: 'Data peserta', label: 'Pewawancara Ortu', head: 'Pewawancara Ortu', get: function (r) { return r.pOrtu || '-'; } },
+      { k: 'pMurid', g: 'Data peserta', label: 'Pewawancara Murid', head: 'Pewawancara Murid', get: function (r) { return r.pMurid || '-'; } },
+      { k: 'waAyah', g: 'Data peserta', label: 'No. WA Ayah', head: 'No. WA Ayah', get: function (r) { return r.waAyah || '-'; } },
+      { k: 'waIbu', g: 'Data peserta', label: 'No. WA Ibu', head: 'No. WA Ibu', get: function (r) { return r.waIbu || '-'; } },
+      { k: 'j_tm', g: 'Jadwal kegiatan', label: 'Technical Meeting', head: 'Technical Meeting', get: absStage('tm') },
+      { k: 'j_psikotes', g: 'Jadwal kegiatan', label: 'Psikotes', head: 'Psikotes', get: absStage('psikotes') },
+      { k: 'j_motorik', g: 'Jadwal kegiatan', label: 'Observasi Fisik Motorik', head: 'Observasi Motorik', get: absStage('motorik') },
+      { k: 'j_akademik', g: 'Jadwal kegiatan', label: 'Tes Akademik', head: 'Tes Akademik', get: absStage('akademik') },
+      { k: 'j_wawancara_ortu', g: 'Jadwal kegiatan', label: 'Wawancara Orang Tua', head: 'Wawancara Ortu', get: absStage('wawancara_ortu') },
+      { k: 'j_wawancara_murid', g: 'Jadwal kegiatan', label: 'Wawancara Calon Murid', head: 'Wawancara Murid', get: absStage('wawancara_murid') },
+      { k: 'catatan', g: 'Status', label: 'Catatan Jadwal', head: 'Catatan', get: function (r) { return r.catatan || '-'; } },
+      { k: 'respon', g: 'Status', label: 'Status Respon WA', head: 'Respon WA', get: function (r) { return statusKey(r.statusRespon); } },
+      { k: 'hadirNow', g: 'Status', label: 'Status Kehadiran saat ini', head: 'Status Hadir', get: function (r) { return r.hadir || 'Belum'; } },
+      { k: 'box', g: 'Kolom isian (diisi tangan)', label: 'Kotak centang hadir', head: 'Hadir', manual: 'box', cls: 'c-box' },
+      { k: 'ttd', g: 'Kolom isian (diisi tangan)', label: 'Tanda tangan', head: 'Tanda Tangan', manual: 'blank', cls: 'c-ttd', def: true },
+      { k: 'ket', g: 'Kolom isian (diisi tangan)', label: 'Keterangan', head: 'Keterangan', manual: 'blank', cls: 'c-ket' }
+    ];
+
+    function absDefaultKeys() { return ABS_COLS.filter(function (c) { return c.def; }).map(function (c) { return c.k; }); }
+
+    function absRenderCols(selected) {
+      var html = '', grp = '';
+      ABS_COLS.forEach(function (c) {
+        if (c.g !== grp) { grp = c.g; html += '<div class="abs-grp">' + esc(grp) + '</div>'; }
+        html += '<label class="abs-chk"><input type="checkbox" data-abs-col="' + c.k + '"' + (selected.indexOf(c.k) >= 0 ? ' checked' : '') +
+          ' onchange="absUpdate()"> ' + esc(c.label) + '</label>';
+      });
+      $('absCols').innerHTML = html;
+    }
+
+    function absSelectedCols() {
+      var on = {};
+      Array.prototype.forEach.call(document.querySelectorAll('#absCols [data-abs-col]'), function (el) { if (el.checked) on[el.getAttribute('data-abs-col')] = 1; });
+      return ABS_COLS.filter(function (c) { return on[c.k]; });
+    }
+
+    function absResetCols() { absRenderCols(absDefaultKeys()); absUpdate(); }
+
+    function openAbsensi() {
+      var pref = {};
+      try { pref = JSON.parse(lsGet(ABS_PREF_KEY) || '{}') || {}; } catch (e) { pref = {}; }
+      var gel = {}, ses = {};
+      ROWS.forEach(function (r) { if (r.gel) gel[r.gel] = 1; if (r.sesi) ses[r.sesi] = 1; });
+      fillSelect('absGel', gel, '-- Semua --');
+      fillSelect('absSesi', ses, '-- Semua --');
+      $('absGel').value = $('filterGelombang').value;
+      $('absSesi').value = $('filterSesi').value;
+      absRenderCols(pref.cols && pref.cols.length ? pref.cols : absDefaultKeys());
+      $('absSplit').checked = pref.split !== false;
+      $('absSort').value = pref.sort || 'no';
+      $('absTitle').value = pref.title || 'Daftar Hadir Tes SPMB';
+      $('absNote').value = '';
+      $('absOrient').value = pref.orient || 'portrait';
+      $('absRowH').value = pref.rowh || 'normal';
+      document.querySelector('input[name="absSrc"][value="pilih"]').checked = true;
+      $('modalAbsensi').style.display = 'flex';
+      absUpdate();
+    }
+
+    function absRows() {
+      var src = document.querySelector('input[name="absSrc"]:checked').value;
+      var list;
+      if (src === 'filter') list = VIEW.slice();
+      else {
+        var g = $('absGel').value, s = $('absSesi').value;
+        list = ROWS.filter(function (r) { return (!g || r.gel === g) && (!s || r.sesi === s); });
+      }
+      var by = $('absSort').value;
+      list.sort(function (a, b) {
+        var c = (by === 'nama') ? cmp(a.nama, b.nama) : (by === 'sekolah') ? cmp(a.sekolah, b.sekolah) : 0;
+        return c || cmp(a.no, b.no);
+      });
+      return list;
+    }
+
+    function absUpdate() {
+      var src = document.querySelector('input[name="absSrc"]:checked').value;
+      $('absGel').disabled = $('absSesi').disabled = (src === 'filter');
+      $('absFilterCount').textContent = VIEW.length;
+      var rows = absRows(), cols = absSelectedCols();
+      var info = rows.length + ' peserta, ' + cols.length + ' kolom.';
+      if (!cols.length) info = '⚠️ Pilih minimal satu kolom.';
+      else if (!rows.length) info = '⚠️ Tidak ada peserta pada pilihan ini.';
+      else if (cols.length > 7 && $('absOrient').value === 'portrait') info += ' Kolom cukup banyak, disarankan orientasi Lanskap.';
+      $('absInfo').textContent = info;
+    }
+
+    function cetakAbsensi() {
+      var rows = absRows(), cols = absSelectedCols();
+      if (!rows.length) { toast('Tidak ada peserta pada pilihan ini.', 'err'); return; }
+      if (!cols.length) { toast('Pilih minimal satu kolom.', 'err'); return; }
+      var split = $('absSplit').checked, orient = $('absOrient').value, rowh = $('absRowH').value;
+      var title = $('absTitle').value.trim() || 'Daftar Hadir Tes SPMB', note = $('absNote').value.trim();
+      lsSet(ABS_PREF_KEY, JSON.stringify({
+        cols: cols.map(function (c) { return c.k; }), split: split, sort: $('absSort').value, title: title, orient: orient, rowh: rowh
+      }));
+
+      var groups = [];
+      if (split) {
+        var m = Object.create(null), keys = [];
+        rows.forEach(function (r) {
+          var k = (r.gel || '-') + '|' + (r.sesi || '-');
+          if (!m[k]) { m[k] = { label: 'Gelombang ' + (r.gel || '-') + ' / Sesi ' + (r.sesi || '-'), gel: r.gel || '', sesi: r.sesi || '', rows: [] }; keys.push(k); }
+          m[k].rows.push(r);
+        });
+        keys.sort(function (a, b) { return cmp(m[a].gel, m[b].gel) || cmp(m[a].sesi, m[b].sesi); });
+        groups = keys.map(function (k) { return m[k]; });
+      } else {
+        var lbl = '';
+        if (document.querySelector('input[name="absSrc"]:checked').value === 'pilih') {
+          var g = $('absGel').value, s = $('absSesi').value;
+          lbl = (g ? 'Gelombang ' + g : '') + (g && s ? ' / ' : '') + (s ? 'Sesi ' + s : '');
+        }
+        groups = [{ label: lbl, rows: rows }];
+      }
+
+      var rh = (rowh === 'lega') ? 34 : 22;
+      var css = '@page{size:A4 ' + orient + ';margin:12mm}*{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}' +
+        'body{margin:0;font-family:Arial,sans-serif;color:#111;font-size:11px}' +
+        '.sec + .sec{page-break-before:always}' +
+        '.kop{text-align:center;border-bottom:3px double #005a4f;padding-bottom:6px;margin-bottom:8px}' +
+        '.kop .s{font-size:15px;font-weight:bold;color:#005a4f}.kop .t{font-size:11px;color:#444}' +
+        '.jdl{text-align:center;font-size:14px;font-weight:bold;text-transform:uppercase;margin:6px 0 2px}' +
+        '.meta{text-align:center;font-size:11.5px;margin-bottom:8px;color:#333}' +
+        'table{width:100%;border-collapse:collapse}thead{display:table-header-group}tr{page-break-inside:avoid}' +
+        'th{background:#e0f2f1;border:1px solid #333;padding:5px 6px;font-size:10.5px;text-align:center}' +
+        'td{border:1px solid #333;padding:3px 6px;vertical-align:middle;height:' + rh + 'px;word-break:break-word}' +
+        '.c-urut{width:30px;text-align:center}.c-box{width:48px;text-align:center;font-size:16px}.c-ttd{width:140px}.c-ket{width:120px}' +
+        '.ft{margin-top:8px;font-size:9.5px;color:#666;text-align:right}';
+      var stamp = new Date().toLocaleString('id-ID');
+      var body = groups.map(function (grp) {
+        var meta = [grp.label, grp.rows.length + ' peserta', note].filter(Boolean).join('  •  ');
+        var th = cols.map(function (c) { return '<th' + (c.cls ? ' class="' + c.cls + '"' : '') + '>' + esc(c.head) + '</th>'; }).join('');
+        var trs = grp.rows.map(function (r, i) {
+          return '<tr>' + cols.map(function (c) {
+            var v = (c.k === 'urut') ? (i + 1) : (c.manual === 'box' ? '☐' : (c.manual ? '' : c.get(r)));
+            return '<td' + (c.cls ? ' class="' + c.cls + '"' : '') + '>' + esc(v) + '</td>';
+          }).join('') + '</tr>';
+        }).join('');
+        return '<div class="sec"><div class="kop"><div class="s">' + esc(CFG.sekolah) + '</div><div class="t">Seleksi Penerimaan Murid Baru (SPMB) T.A ' + esc(CFG.ta) + '</div></div>' +
+          '<div class="jdl">' + esc(title) + '</div><div class="meta">' + esc(meta) + '</div>' +
+          '<table><thead><tr>' + th + '</tr></thead><tbody>' + trs + '</tbody></table>' +
+          '<div class="ft">Dicetak ' + esc(stamp) + ' &middot; Panitia SPMB</div></div>';
+      }).join('');
+
+      var w = window.open('', '_blank', 'width=1000,height=900');
+      if (!w) { toast('Pop-up diblokir browser. Izinkan pop-up untuk situs ini, lalu coba lagi.', 'err'); return; }
+      w.document.open();
+      w.document.write('<!DOCTYPE html><html><head><meta charset="utf-8"><title>' + esc(title) + '</title><style>' + css + '</style></head><body>' + body +
+        '<script>window.addEventListener("load",function(){setTimeout(function(){window.focus();window.print();},250);});</' + 'script></body></html>');
+      w.document.close();
     }
 
     /* ---------- Indeks pencarian ---------- */
