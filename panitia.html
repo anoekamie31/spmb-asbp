@@ -518,6 +518,18 @@
     .pw-hint { font-size: 11.5px; color: #64748b; margin-top: 2px; }
     .pw-hint.ok { color: #059669; font-weight: 600; }
 
+    /* ---------- GRAFIK PER SESI ---------- */
+    .sesi-chart { display: flex; flex-direction: column; gap: 4px; }
+    .sesi-row {
+      display: grid; grid-template-columns: 120px 1fr 190px; gap: 12px; align-items: center;
+      font-size: 12px; cursor: pointer; padding: 4px 6px; border-radius: 6px;
+    }
+    .sesi-row:hover { background: var(--primary-soft); }
+    .sesi-track { height: 14px; background: var(--bg); border: 1px solid var(--border); border-radius: 999px; overflow: hidden; }
+    .sesi-fill { height: 100%; background: linear-gradient(90deg, var(--primary) 0%, #10B981 100%); }
+    details.card-panel > summary { list-style: none; cursor: pointer; }
+    details.card-panel > summary::-webkit-details-marker { display: none; }
+
     @media (max-width: 1150px) {
       .kpi-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
       .filter-row-main { grid-template-columns: 1fr 1fr; }
@@ -533,6 +545,7 @@
       .filter-row-main, .filter-row-adv { grid-template-columns: 1fr; }
       .detail-grid { grid-template-columns: 1fr; }
       .hide-mobile { display: none; }
+      .sesi-row { grid-template-columns: 1fr; gap: 4px; }
     }
   </style>
 </head>
@@ -637,6 +650,11 @@
           </button>
         </li>
         <li>
+          <button type="button" onclick="openH1(); closeMobileNav();">
+            <span class="ico">&#128276;</span> <span class="lbl">Pengingat H-1</span>
+          </button>
+        </li>
+        <li>
           <button type="button" onclick="openModalTemplate(); closeMobileNav();">
             <span class="ico">&#9881;&#65039;</span> <span class="lbl">Template Pesan WA</span>
           </button>
@@ -719,6 +737,15 @@
       </div>
 
       <div class="warn-banner" id="dupBanner"></div>
+      <div class="warn-banner" id="konflikBanner"></div>
+
+      <details class="card-panel" id="sesiPanel">
+        <summary class="panel-head">
+          <h3 class="panel-title">&#128200; Kehadiran per Gelombang / Sesi</h3>
+          <span class="sync-badge" id="sesiCount">0 sesi</span>
+        </summary>
+        <div class="panel-body"><div class="sesi-chart" id="sesiChart"></div></div>
+      </details>
 
       <!-- Compact Filter Bar -->
       <div class="card-panel">
@@ -801,7 +828,7 @@
           </h3>
           <div style="display:flex;gap:6px;flex-wrap:wrap">
             <button type="button" class="btn-action btn-plain" id="btnFilterCatatan" onclick="quickFilter('ada_catatan')">&#128204; Ada Catatan (<span id="statCatatanCount">0</span>)</button>
-            <button type="button" class="btn-action btn-plain" id="btnFilterH1" onclick="quickFilter('belum_siap')">&#128276; Pengingat H-1</button>
+            <button type="button" class="btn-action btn-plain" id="btnFilterH1" onclick="openH1()">&#128276; Pengingat H-1</button>
           </div>
         </div>
         <div class="table-container">
@@ -958,11 +985,15 @@
       <div style="font-size:12px">
         <div class="tag-help">
           <b>Tag dinamis</b> (klik untuk menyisipkan di posisi kursor):<br>
-          <span id="tagChips"></span>
+          <span id="tagChips"></span><br><span style="color:#0c4a6e">[TANGGAL] dan [JADWAL_HARI_INI] khusus untuk template Pengingat H-1.</span>
         </div>
         <div class="filter-group" style="margin-bottom:12px">
           <label for="editTemplateWA">Template Pesan WhatsApp (berlaku untuk Yanda &amp; Bunda)</label>
-          <textarea id="editTemplateWA" rows="8" style="width:100%;padding:8px;border:1px solid #cbd5e1;border-radius:6px;font-family:inherit;font-size:12px;resize:vertical" oninput="updateTemplatePreview()"></textarea>
+          <textarea id="editTemplateWA" onfocus="LAST_TA='editTemplateWA';updateTemplatePreview()" rows="8" style="width:100%;padding:8px;border:1px solid #cbd5e1;border-radius:6px;font-family:inherit;font-size:12px;resize:vertical" oninput="updateTemplatePreview()"></textarea>
+        </div>
+        <div class="filter-group" style="margin-bottom:12px">
+          <label for="editTemplateH1">Template Pengingat H-1</label>
+          <textarea id="editTemplateH1" onfocus="LAST_TA='editTemplateH1';updateTemplatePreview()" rows="7" style="width:100%;padding:8px;border:1px solid #cbd5e1;border-radius:6px;font-family:inherit;font-size:12px;resize:vertical" oninput="updateTemplatePreview()"></textarea>
         </div>
         <div style="border-top:1px dashed #cbd5e1;padding-top:10px">
           <label style="font-weight:700;color:#005A4F;display:block;margin-bottom:4px">&#128241; Pratinjau pesan (contoh data)</label>
@@ -971,7 +1002,7 @@
       </div>
       <div class="modal-foot">
         <button id="btnSaveTemplate" class="btn-action btn-presensi" type="button" onclick="simpanTemplate()">&#128190; Simpan Template</button>
-        <button class="btn-action btn-plain" type="button" onclick="resetTemplateDefault()">Kembalikan ke bawaan</button>
+        <button class="btn-action btn-plain" type="button" onclick="resetTemplateDefault()" title="Mengembalikan kolom template yang sedang aktif">Kembalikan ke bawaan</button>
         <button class="btn-action btn-plain" type="button" onclick="closeModal('modalTemplate')">Batal</button>
       </div>
     </div>
@@ -1028,10 +1059,35 @@
     </div>
   </div>
 
+  <!-- MODAL PENGINGAT H-1 -->
+  <div class="modal-overlay" id="modalH1">
+    <div class="modal-content" style="max-width:700px">
+      <div class="modal-header">
+        <h3>&#128276; Pengingat H-1</h3>
+        <button class="modal-close" type="button" onclick="closeModal('modalH1')" aria-label="Tutup">&times;</button>
+      </div>
+      <div style="display:flex;gap:14px;flex-wrap:wrap;align-items:flex-end;font-size:12px">
+        <div class="filter-group" style="min-width:170px">
+          <label for="h1Date">Tanggal jadwal tes</label>
+          <input type="date" id="h1Date" onchange="renderH1()">
+        </div>
+        <label style="display:flex;gap:6px;align-items:center;padding-bottom:9px">
+          <input type="checkbox" id="h1OnlyUnready" checked onchange="renderH1()"> Hanya yang belum SIAP
+        </label>
+      </div>
+      <div id="h1Info" style="margin:10px 0 8px;font-size:12.5px;font-weight:700"></div>
+      <div class="kiosk-list" id="h1List"></div>
+      <div class="modal-foot">
+        <button class="btn-action btn-wa-yanda" type="button" onclick="h1Next('ayah')">&#9654; Kirim berikutnya (Yanda)</button>
+        <button class="btn-action btn-wa-bunda" type="button" onclick="h1Next('ibu')">&#9654; Kirim berikutnya (Bunda)</button>
+        <button class="btn-action btn-plain" type="button" onclick="closeModal('modalH1')">Tutup</button>
+      </div>
+    </div>
+  </div>
+
   <script src="shared.js"></script>
   <script>
-    var OFFICIAL_LOGO = 'https://i.ibb.co.com/zWNgLkPD/Logo-ASBP.jpg';
-    var CFG = Object.assign({}, FALLBACK_CFG, { logo: OFFICIAL_LOGO });
+    var CFG = Object.assign({}, FALLBACK_CFG);
     var TOKEN = '';
     var ROWS = [];
     var VIEW = [];
@@ -1042,7 +1098,10 @@
     var CUR = '';
     var EXTRA_FILTER = '';
     var Q = { list: [], i: 0, who: 'ayah' };
-    var TAGS = ['NAMA', 'NO_PESERTA', 'SEKOLAH', 'GELOMBANG', 'SESI', 'PEWAWANCARA_ORTU', 'PEWAWANCARA_MURID', 'JADWAL_LENGKAP', 'LINK', 'SAPAAN', 'CATATAN'];
+    var H1 = { list: [], ymd: '' };
+    var H1_SENT = {};
+    var LAST_TA = 'editTemplateWA';
+    var TAGS = ['NAMA', 'NO_PESERTA', 'SEKOLAH', 'GELOMBANG', 'SESI', 'PEWAWANCARA_ORTU', 'PEWAWANCARA_MURID', 'JADWAL_LENGKAP', 'JADWAL_HARI_INI', 'TANGGAL', 'LINK', 'SAPAAN', 'CATATAN'];
     var SAMPLE = {
       no: '2728.4.01001', nama: 'Ahmad Rizky', sekolah: 'SD Al Azhar Syifa Budi Parahyangan', gel: '1', sesi: '1',
       pOrtu: 'Ust. Ahmad Fauzi, M.Pd.', pMurid: 'Ust. Rahmat Hidayat, S.Pd.', catatan: 'Psikotes dimajukan menjadi 08.00.',
@@ -1090,9 +1149,8 @@
 
     function applyConfig(cfg) {
       CFG = Object.assign({}, FALLBACK_CFG, cfg || {});
-      CFG.logo = OFFICIAL_LOGO;
-      $('loginLogo').src = OFFICIAL_LOGO;
-      $('brandLogoImg').src = OFFICIAL_LOGO;
+      $('loginLogo').src = CFG.logo;
+      $('brandLogoImg').src = CFG.logo;
       $('heroSub').innerHTML = '<b>' + esc(CFG.sekolah) + '</b>';
       $('taLabel').textContent = 'T.A ' + CFG.ta;
     }
@@ -1144,6 +1202,20 @@
       $('modalBody').addEventListener('click', function (e) {
         var b = e.target.closest('[data-copy]'); if (!b) return;
         copyText(b.getAttribute('data-copy'), b.getAttribute('data-label'));
+      });
+      $('sesiChart').addEventListener('click', function (e) {
+        var row = e.target.closest('[data-gel]'); if (!row) return;
+        var gel = row.getAttribute('data-gel'), sesi = row.getAttribute('data-sesi');
+        resetAllFilters();
+        if (gel !== '-') $('filterGelombang').value = gel;
+        if (sesi !== '-') $('filterSesi').value = sesi;
+        setActiveKpi('');
+        filterData();
+      });
+      $('h1List').addEventListener('click', function (e) {
+        var b = e.target.closest('[data-h1-no]'); if (!b || b.disabled) return;
+        var r = BYNO[b.getAttribute('data-h1-no')];
+        if (r) sendH1(r, b.getAttribute('data-h1-who'));
       });
       Array.prototype.forEach.call(document.querySelectorAll('.modal-overlay'), function (ov) {
         ov.addEventListener('mousedown', function (e) { if (e.target === ov) closeModal(ov.id); });
@@ -1321,7 +1393,7 @@
       return out;
     }
 
-    function buildMessage(template, r, who) {
+    function buildMessage(template, r, who, extra) {
       var link = String(S.Link_Web || 's.id/LayananASBP2728').trim().replace(/^https?:\/\//i, '');
       var map = {
         NAMA: r.nama || '-', NO_PESERTA: r.no || '-', SEKOLAH: r.sekolah || '-',
@@ -1329,16 +1401,17 @@
         PEWAWANCARA_ORTU: r.pOrtu || '-', PEWAWANCARA_MURID: r.pMurid || '-',
         JADWAL_LENGKAP: jadwalText(r), LINK: link, CATATAN: r.catatan || '-', SAPAAN: (who === 'ibu') ? 'Bunda' : 'Yanda'
       };
+      if (extra) Object.keys(extra).forEach(function (k) { map[k] = extra[k]; });
       return String(template || '').replace(/\\n/g, '\n').replace(/\[([A-Z_]+)\]/g, function (m, k) {
         return Object.prototype.hasOwnProperty.call(map, k) ? map[k] : m;
       });
     }
 
-    function sendWA(r, who) {
+    function sendWA(r, who, opts) {
       if (!r) return;
       var phone = (who === 'ibu') ? r.waIbuN : r.waAyahN;
       if (!phone) { toast('Nomor WhatsApp ' + (who === 'ibu' ? 'Ibu' : 'Ayah') + ' tidak tersedia / tidak valid.', 'err'); return false; }
-      var url = 'https://wa.me/' + phone + '?text=' + encodeURIComponent(buildMessage(S.Template_WA, r, who));
+      var url = 'https://wa.me/' + phone + '?text=' + encodeURIComponent(buildMessage((opts && opts.template) || S.Template_WA, r, who, opts && opts.extra));
       var w = window.open(url, '_blank');
       if (!w) { toast('Pop-up diblokir browser. Izinkan pop-up lalu coba lagi.', 'err'); return false; }
       if (statusKey(r.statusRespon) === 'Belum') gantiStatus(r, 'Terkirim');
@@ -1371,6 +1444,7 @@
 
         populateDropdowns();
         updateStats();
+        renderKonflik();
         filterData();
       }, function (err) {
         $('tableBody').innerHTML = '<tr><td colspan="6" class="err">Gagal memuat data: ' + esc(err && err.message ? err.message : err) + '</td></tr>';
@@ -1398,6 +1472,7 @@
 
       $('hadirBar').style.width = pct + '%';
       $('hadirPctText').textContent = pct + '% (' + hadir + '/' + tot + ')';
+      renderSesiChart();
     }
 
     function fillSelect(id, values, allLabel) {
@@ -1439,7 +1514,7 @@
     function filterData() {
       CUR_PAGE = 1;
       updateAdvBadge();
-      var kw = $('searchKeyword').value.trim().toLowerCase();
+      var kwTok = searchTokens($('searchKeyword').value);
       var sek = $('filterSekolah').value;
       var gel = $('filterGelombang').value, sesi = $('filterSesi').value;
       var po = $('filterPewawancaraOrtu').value, pm = $('filterPewawancaraMurid').value;
@@ -1450,10 +1525,7 @@
         if (EXTRA_FILTER === 'cek' && !r.cek) return false;
         if (EXTRA_FILTER === 'kartu' && !r.kartu) return false;
         if (EXTRA_FILTER === 'ada_catatan' && !r.catatan) return false;
-        if (kw) {
-          var hay = (r.no + ' ' + r.nama + ' ' + r.sekolah + ' ' + (r.waAyah || '') + ' ' + (r.waIbu || '') + ' ' + (r.catatan || '')).toLowerCase();
-          if (hay.indexOf(kw) < 0) return false;
-        }
+        if (kwTok.length && !searchMatch(rowIdx(r), kwTok)) return false;
         if (sek && r.sekolah !== sek) return false;
         if (gel && r.gel !== gel) return false;
         if (sesi && r.sesi !== sesi) return false;
@@ -1672,10 +1744,10 @@
     }
 
     function renderKiosk() {
-      var q = $('kioskInput').value.trim().toLowerCase();
+      var tok = searchTokens($('kioskInput').value), q = tok.length > 0;
       _kioskMatches = ROWS.filter(function (r) {
         if (!q) return !isHadir(r);
-        return (r.no + ' ' + r.nama + ' ' + r.sekolah).toLowerCase().indexOf(q) >= 0;
+        return searchMatch(rowIdx(r), tok);
       }).slice(0, 30);
 
       var box = $('kioskList');
@@ -1800,25 +1872,30 @@
 
     function openModalTemplate() {
       $('editTemplateWA').value = S.Template_WA || '';
+      $('editTemplateH1').value = S.Template_H1 || S.Template_H1_Default || '';
+      LAST_TA = 'editTemplateWA';
       $('modalTemplate').style.display = 'flex';
       updateTemplatePreview();
     }
 
     function updateTemplatePreview() {
-      var t = $('editTemplateWA').value;
-      $('waPreviewBox').textContent = t.trim() ? buildMessage(t, SAMPLE, 'ayah') : '(Template masih kosong)';
+      var isH1 = (LAST_TA === 'editTemplateH1');
+      var t = $(LAST_TA).value;
+      var extra = isH1 ? { TANGGAL: 'Sabtu, 9 Januari 2027', JADWAL_HARI_INI: jadwalHariIni(SAMPLE.jadwal.slice(1, 3)) } : null;
+      $('waPreviewBox').textContent = t.trim() ? buildMessage(t, SAMPLE, 'ayah', extra) : '(Template masih kosong)';
     }
 
     function insertTag(tag) {
-      var ta = $('editTemplateWA'), a = ta.selectionStart || 0, b = ta.selectionEnd || 0;
+      var ta = $(LAST_TA), a = ta.selectionStart || 0, b = ta.selectionEnd || 0;
       ta.value = ta.value.slice(0, a) + tag + ta.value.slice(b);
       ta.focus(); ta.selectionStart = ta.selectionEnd = a + tag.length;
       updateTemplatePreview();
     }
 
     function resetTemplateDefault() {
-      if (!S.Template_Default) return;
-      $('editTemplateWA').value = S.Template_Default;
+      var def = (LAST_TA === 'editTemplateH1') ? S.Template_H1_Default : S.Template_Default;
+      if (!def) return;
+      $(LAST_TA).value = def;
       updateTemplatePreview();
     }
 
@@ -1828,9 +1905,9 @@
       var btn = $('btnSaveTemplate');
       btn.disabled = true; btn.textContent = 'Menyimpan... \u23F3';
       function reset() { btn.disabled = false; btn.innerHTML = '&#128190; Simpan Template'; }
-      api('saveSettingsMap', [tpl], function (res) {
+      api('saveSettingsMap', [tpl, $('editTemplateH1').value], function (res) {
         reset();
-        if (res && res.success) { S.Template_WA = tpl.trim(); toast('Template pesan berhasil diperbarui.', 'ok'); closeModal('modalTemplate'); }
+        if (res && res.success) { S.Template_WA = tpl.trim(); S.Template_H1 = $('editTemplateH1').value.trim() || S.Template_H1_Default; toast('Template pesan berhasil diperbarui.', 'ok'); closeModal('modalTemplate'); }
         else toast('Gagal menyimpan template: ' + (res && res.message ? res.message : 'error'), 'err');
       }, function (err) { reset(); toast('Gagal menyimpan template: ' + (err && err.message ? err.message : err), 'err'); });
     }
@@ -1884,6 +1961,7 @@
         reset();
         if (res && res.success) {
           r.catatan = res.catatan || '';
+          r._idx = null;
           toast(r.catatan ? 'Catatan disimpan.' : 'Catatan dihapus.', 'ok');
           closeModal('modalCatatan');
           updateStats();
@@ -1918,18 +1996,142 @@
     function downloadXls(all) {
       var rows = all ? ROWS : VIEW;
       if (!rows.length) { toast('Tidak ada data yang sesuai untuk diunduh.', 'err'); return; }
-      var m = exportMatrix(rows);
-      var h = '<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://www.w3.org/TR/REC-html40"><head><meta charset="utf-8">';
-      h += '<' + '!-' + '-[if gte mso 9]><xml><x:ExcelWorkbook><x:ExcelWorksheets><x:ExcelWorksheet><x:Name>Data SPMB</x:Name>' +
-           '<x:WorksheetOptions><x:DisplayGridlines/></x:WorksheetOptions></x:ExcelWorksheet></x:ExcelWorksheets></x:ExcelWorkbook></xml><![endif]-' + '->';
-      h += '<style>table{border-collapse:collapse;font-family:"Segoe UI",Arial,sans-serif;font-size:11pt}' +
-           'th{background:#005A4F;color:#fff;font-weight:bold;text-align:center;border:1px solid #003d35;padding:10px}' +
-           'td{border:1px solid #d3d3d3;padding:8px;vertical-align:middle;mso-number-format:"\\@"}</style></head><body><table><thead><tr>';
-      EXPORT_HEADERS.forEach(function (c) { h += '<th>' + esc(c) + '</th>'; });
-      h += '</tr></thead><tbody>';
-      m.forEach(function (row) { h += '<tr>' + row.map(function (v) { return '<td>' + esc(v) + '</td>'; }).join('') + '</tr>'; });
-      h += '</tbody></table></body></html>';
-      saveBlob([h], 'application/vnd.ms-excel;charset=utf-8;', 'Data_SPMB_ASBP_' + (all ? 'Semua_Data' : 'Hasil_Filter') + '_' + dateStamp() + '.xls');
+      var widths = [16, 26, 28, 10, 8, 16, 16, 24, 24, 14, 18, 22, 18, 18, 36];
+      var blob = buildXlsx(EXPORT_HEADERS, exportMatrix(rows), 'Data SPMB', widths);
+      saveBlob([blob], XLSX_MIME, 'Data_SPMB_ASBP_' + (all ? 'Semua_Data' : 'Hasil_Filter') + '_' + dateStamp() + '.xlsx');
+    }
+
+    /* ---------- Indeks pencarian ---------- */
+    function rowIdx(r) {
+      return r._idx || (r._idx = searchIndex([r.no, r.nama, r.sekolah, r.waAyah, r.waIbu, r.catatan].join(' ')));
+    }
+
+    /* ---------- Grafik per gelombang / sesi ---------- */
+    function renderSesiChart() {
+      var g = Object.create(null);
+      ROWS.forEach(function (r) {
+        var k = (r.gel || '-') + '|' + (r.sesi || '-');
+        var o = g[k] || (g[k] = { gel: r.gel || '-', sesi: r.sesi || '-', total: 0, hadir: 0, siap: 0 });
+        o.total++;
+        if (isHadir(r)) o.hadir++;
+        if (statusKey(r.statusRespon) === 'SIAP') o.siap++;
+      });
+      var list = Object.keys(g).map(function (k) { return g[k]; }).sort(function (a, b) { return cmp(a.gel, b.gel) || cmp(a.sesi, b.sesi); });
+      $('sesiCount').textContent = list.length + ' sesi';
+      $('sesiChart').innerHTML = list.length ? list.map(function (o) {
+        var pct = o.total ? Math.round(o.hadir / o.total * 100) : 0;
+        return '<div class="sesi-row" data-gel="' + esc(o.gel) + '" data-sesi="' + esc(o.sesi) + '" title="Klik untuk memfilter tabel">' +
+          '<div style="font-weight:700">Gel ' + esc(o.gel) + ' / Sesi ' + esc(o.sesi) + '</div>' +
+          '<div class="sesi-track"><div class="sesi-fill" style="width:' + pct + '%"></div></div>' +
+          '<div style="text-align:right;font-variant-numeric:tabular-nums">Hadir <b>' + o.hadir + '/' + o.total + '</b> &middot; SIAP <b>' + o.siap + '</b></div></div>';
+      }).join('') : '<div style="color:var(--muted);font-style:italic">Belum ada data.</div>';
+    }
+
+    /* ---------- Bentrok pewawancara ---------- */
+    function cariKonflik() {
+      var map = Object.create(null);
+      ROWS.forEach(function (r) {
+        (r.jadwal || []).forEach(function (j) {
+          if (j.id !== 'wawancara_ortu' && j.id !== 'wawancara_murid') return;
+          var ymd = parseTgl(j.tgl), jam = String(j.jam || '').trim();
+          var orang = (j.id === 'wawancara_ortu') ? r.pOrtu : r.pMurid;
+          if (!ymd || !jam || !orang) return;
+          var key = orang.toLowerCase() + '|' + ymd + '|' + jam;
+          var o = map[key] || (map[key] = { orang: orang, ymd: ymd, jam: jam, peserta: Object.create(null) });
+          o.peserta[r.no] = r.nama;
+        });
+      });
+      var out = [];
+      Object.keys(map).forEach(function (k) {
+        var o = map[k], nos = Object.keys(o.peserta);
+        if (nos.length < 2) return;
+        out.push(o.orang + ' — ' + fmtTglID(o.ymd) + ' pukul ' + o.jam + ': ' + nos.map(function (n) { return o.peserta[n] + ' (' + n + ')'; }).join(', '));
+      });
+      return out.sort();
+    }
+
+    function renderKonflik() {
+      var k = cariKonflik(), bn = $('konflikBanner');
+      if (!k.length) { bn.style.display = 'none'; bn.innerHTML = ''; return; }
+      bn.style.display = 'block';
+      bn.innerHTML = '⚠️ Terdeteksi <b>' + k.length + '</b> kemungkinan bentrok: pewawancara yang sama dijadwalkan pada tanggal dan jam yang sama untuk lebih dari satu peserta.' +
+        '<ul style="margin:6px 0 0 18px;padding:0">' + k.slice(0, 8).map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') +
+        (k.length > 8 ? '<li>... dan ' + (k.length - 8) + ' lainnya</li>' : '') + '</ul>';
+    }
+
+    /* ---------- Pengingat H-1 ---------- */
+    function h1Peserta(ymd) {
+      var out = [];
+      ROWS.forEach(function (r) {
+        var items = (r.jadwal || []).filter(function (j) { return parseTgl(j.tgl) === ymd; });
+        if (items.length) out.push({ r: r, items: items });
+      });
+      return out;
+    }
+
+    function jadwalHariIni(items) {
+      return (items || []).map(function (j) {
+        return '• *' + j.nama + '* — ' + (j.jam || '-') + '\n   ' + (j.labelTempat || 'Tempat') + ': ' + (j.tempat || '-');
+      }).join('\n');
+    }
+
+    function openH1() {
+      if (!$('h1Date').value) {
+        var d = new Date(); d.setDate(d.getDate() + 1);
+        $('h1Date').value = d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2);
+      }
+      $('modalH1').style.display = 'flex';
+      renderH1();
+    }
+
+    function renderH1() {
+      var ymd = $('h1Date').value;
+      if (!ymd) { H1.list = []; H1.ymd = ''; $('h1Info').textContent = 'Pilih tanggal jadwal tes.'; $('h1List').innerHTML = ''; return; }
+      var all = h1Peserta(ymd);
+      var unready = all.filter(function (x) { return statusKey(x.r.statusRespon) !== 'SIAP'; });
+      H1.ymd = ymd;
+      H1.list = $('h1OnlyUnready').checked ? unready : all;
+      $('h1Info').textContent = fmtTglID(ymd) + ': ' + all.length + ' peserta berjadwal, ' + unready.length + ' belum SIAP.';
+      if (!H1.list.length) {
+        $('h1List').innerHTML = '<div style="text-align:center;padding:20px;color:#64748b;font-style:italic">' +
+          (all.length ? 'Semua peserta pada tanggal ini sudah SIAP.' : 'Tidak ada peserta dengan jadwal pada tanggal ini.') + '</div>';
+        return;
+      }
+      $('h1List').innerHTML = H1.list.map(function (x) {
+        var r = x.r, no = esc(r.no), sk = statusKey(r.statusRespon);
+        var sentA = H1_SENT[ymd + '|' + r.no + '|ayah'], sentB = H1_SENT[ymd + '|' + r.no + '|ibu'];
+        return '<div class="kiosk-card' + ((sentA || sentB) ? ' done' : '') + '">' +
+          '<div style="min-width:0">' +
+            '<div style="font-size:11px;font-weight:700;color:var(--primary)">' + no + ' &middot; Gel ' + esc(r.gel || '-') + ' / Sesi ' + esc(r.sesi || '-') + '</div>' +
+            '<div style="font-size:14px;font-weight:700;color:#0f172a">' + esc(r.nama) + '</div>' +
+            '<div style="font-size:11.5px;color:#64748b">' + x.items.map(function (j) { return esc(j.nama) + ' ' + esc(j.jam || '-'); }).join(' &middot; ') + '</div>' +
+          '</div>' +
+          '<div style="display:flex;flex-direction:column;gap:5px;align-items:flex-end">' +
+            '<span class="badge ' + (sk === 'SIAP' ? 'badge-success' : 'badge-pending') + '">' + esc(sk) + '</span>' +
+            '<div class="action-row">' +
+              '<button type="button" class="btn-action btn-wa-yanda" data-h1-who="ayah" data-h1-no="' + no + '"' + (r.waAyahN ? '' : ' disabled title="Nomor Ayah tidak tersedia"') + '>' + (sentA ? '✓ ' : '💬 ') + 'Yanda</button>' +
+              '<button type="button" class="btn-action btn-wa-bunda" data-h1-who="ibu" data-h1-no="' + no + '"' + (r.waIbuN ? '' : ' disabled title="Nomor Ibu tidak tersedia"') + '>' + (sentB ? '✓ ' : '💬 ') + 'Bunda</button>' +
+            '</div>' +
+          '</div></div>';
+      }).join('');
+    }
+
+    function sendH1(r, who) {
+      var tpl = S.Template_H1 || S.Template_H1_Default;
+      if (!tpl) { toast('Template H-1 belum tersedia. Deploy ulang Code.gs versi terbaru.', 'err'); return false; }
+      var items = (r.jadwal || []).filter(function (j) { return parseTgl(j.tgl) === H1.ymd; });
+      var ok = sendWA(r, who, { template: tpl, extra: { TANGGAL: fmtTglID(H1.ymd), JADWAL_HARI_INI: jadwalHariIni(items) } });
+      if (ok !== false) { H1_SENT[H1.ymd + '|' + r.no + '|' + who] = true; renderH1(); }
+      return ok;
+    }
+
+    function h1Next(who) {
+      var f = H1.list.filter(function (x) {
+        var ph = (who === 'ibu') ? x.r.waIbuN : x.r.waAyahN;
+        return ph && !H1_SENT[H1.ymd + '|' + x.r.no + '|' + who];
+      })[0];
+      if (!f) { toast('Tidak ada lagi peserta yang perlu dikirimi (' + (who === 'ibu' ? 'Bunda' : 'Yanda') + ').', 'ok'); return; }
+      sendH1(f.r, who);
     }
 
     window.addEventListener('load', init);
