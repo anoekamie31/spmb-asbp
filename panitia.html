@@ -63,6 +63,12 @@
 .toggle-eye:hover {
   color: #005a4f;
 }
+/* Override aturan ".login-box button" & ".login-box input" agar tombol mata tidak ikut jadi tombol hijau lebar */
+.login-box .password-wrapper input { padding: 12px 42px 12px 14px; }
+.login-box .password-wrapper .toggle-eye {
+  width: auto; margin-top: 0; padding: 4px; background: none; color: #64748b; border-radius: 6px;
+}
+.login-box .password-wrapper .toggle-eye:hover:not(:disabled) { background: none; color: #005a4f; }
 
     * { box-sizing: border-box; }
     body {
@@ -543,7 +549,7 @@
       
       <!-- Kotak Password dengan Tombol Mata -->
       <div class="password-wrapper">
-        <input type="password" id="loginPw" placeholder="Masukkan password panitia..." autocomplete="current-password" onkeyup="if(event.key==='Enter') doLogin()">
+        <input type="password" id="loginPw" placeholder="Masukkan password panitia..." autocomplete="current-password">
         <button type="button" class="toggle-eye" onclick="togglePasswordVisibility()" title="Tampilkan / Sembunyikan Password">
           <svg id="iconEyeOpen" xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
@@ -846,7 +852,7 @@
         </div>
         <div class="pw-field-wrap">
           <label for="pwNew">Password Baru (Minimal 8 Karakter)</label>
-          <input type="password" id="pwNew" placeholder="Contoh: Asbp#2728" autocomplete="new-password" oninput="checkPwStrength()">
+          <input type="password" id="pwNew" placeholder="Minimal 8 karakter" autocomplete="new-password" oninput="checkPwStrength()">
           <button type="button" class="pw-eye-btn" onclick="togglePwVis('pwNew')" title="Lihat/Sembunyikan">&#128065;</button>
           <div class="pw-hint" id="pwLenHint">Minimal 8 karakter (disarankan kombinasi huruf, angka &amp; simbol).</div>
         </div>
@@ -1127,6 +1133,18 @@
         }
       });
 
+      $('rekapSekolahBody').addEventListener('click', function (e) {
+        var a = e.target.closest('[data-sek]'); if (!a) return;
+        e.preventDefault(); pilihSekolahDariRekap(a.getAttribute('data-sek'));
+      });
+      $('kioskList').addEventListener('click', function (e) {
+        var b = e.target.closest('[data-kiosk-no]'); if (!b) return;
+        var r = BYNO[b.getAttribute('data-kiosk-no')]; if (r) doCheckIn(r);
+      });
+      $('modalBody').addEventListener('click', function (e) {
+        var b = e.target.closest('[data-copy]'); if (!b) return;
+        copyText(b.getAttribute('data-copy'), b.getAttribute('data-label'));
+      });
       Array.prototype.forEach.call(document.querySelectorAll('.modal-overlay'), function (ov) {
         ov.addEventListener('mousedown', function (e) { if (e.target === ov) closeModal(ov.id); });
       });
@@ -1628,7 +1646,7 @@
       $('rekapSekolahBody').innerHTML = list.length ? list.map(function (it, idx) {
         return '<tr>' +
           '<td>' + (idx + 1) + '</td>' +
-          '<td><a href="#filterSekolah" class="rekap-link" onclick="pilihSekolahDariRekap(\'' + esc(it.raw) + '\'); return false;">' + esc(it.nama) + '</a></td>' +
+          '<td><a href="#filterSekolah" class="rekap-link" data-sek="' + esc(it.raw) + '">' + esc(it.nama) + '</a></td>' +
           '<td style="text-align:center;font-weight:700">' + it.total + '</td>' +
           '<td style="text-align:center;color:#059669;font-weight:700">' + it.hadir + '</td>' +
           '<td style="text-align:center;color:#0284c7;font-weight:700">' + it.siap + '</td>' +
@@ -1677,7 +1695,7 @@
           '<div>' +
             (sudah
               ? '<span class="badge badge-success" style="font-size:12px;padding:6px 10px">' + esc(r.hadir) + '</span>'
-              : '<button type="button" class="kiosk-btn" onclick="doCheckIn(BYNO[\'' + esc(r.no) + '\'])">&#9989; Catat Hadir</button>') +
+              : '<button type="button" class="kiosk-btn" data-kiosk-no="' + esc(r.no) + '">&#9989; Catat Hadir</button>') +
           '</div>' +
         '</div>';
       }).join('');
@@ -1718,7 +1736,7 @@
         var val = k[1] || '-';
         var isCopyable = (k[0].indexOf('No.') === 0 && val !== '-');
         return '<div class="detail-item"><label>' + esc(k[0]) + '</label><span>' + esc(val) +
-               (isCopyable ? ' <button type="button" class="btn-action btn-plain" style="padding:1px 6px;font-size:10px;margin-left:4px" onclick="copyText(\'' + esc(val) + '\',\'' + esc(k[0]) + '\')">Salin</button>' : '') +
+               (isCopyable ? ' <button type="button" class="btn-action btn-plain" style="padding:1px 6px;font-size:10px;margin-left:4px" data-copy="' + esc(val) + '" data-label="' + esc(k[0]) + '">Salin</button>' : '') +
                '</span></div>';
       }).join('');
       refreshDetailButtons(r);
@@ -1917,7 +1935,7 @@
     window.addEventListener('load', init);
 
     function togglePasswordVisibility() {
-  var input = document.getElementById('passwordInput'); // Sesuaikan ID dengan input password Anda
+  var input = document.getElementById('loginPw');
   var eyeOpen = document.getElementById('iconEyeOpen');
   var eyeClosed = document.getElementById('iconEyeClosed');
 
