@@ -538,6 +538,26 @@
     .btn-ico { padding: 5px 8px; font-size: 13px; line-height: 1; }
     .cat-box { -webkit-line-clamp: 2; max-width: 190px; }
 
+    /* ---------- STATUS MUNDUR ---------- */
+    #tableBody tr.row-mundur td { background: #FEF2F2; }
+    #tableBody tr.row-mundur .nama-siswa { text-decoration: line-through; color: #7f1d1d; }
+    .badge-mundur { background: #FEE2E2; color: #B91C1C; border: 1px solid #FCA5A5; font-weight: 700; }
+
+    /* ---------- KELENGKAPAN DATA ---------- */
+    .dq-list { display: flex; flex-direction: column; gap: 2px; }
+    .dq-row {
+      display: grid; grid-template-columns: 22px 1fr auto auto; gap: 10px; align-items: center;
+      padding: 6px 8px; border-radius: 6px; font-size: 12.5px;
+    }
+    .dq-row.bad { cursor: pointer; }
+    .dq-row.bad:hover { background: #FFFBEB; }
+    .dq-row .dq-ico { text-align: center; }
+    .dq-row .dq-n { font-weight: 800; font-variant-numeric: tabular-nums; }
+    .dq-row.bad .dq-n { color: #B45309; }
+    .dq-row.ok { color: var(--muted); }
+    .dq-row.ok .dq-n { color: #059669; }
+    .dq-hint { font-size: 11px; color: var(--muted); margin: 2px 8px 6px 40px; }
+
     /* ---------- DAFTAR HADIR ---------- */
     .abs-block { border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; margin-bottom: 10px; }
     .abs-block h4 { margin: 0 0 8px; font-size: 12.5px; color: var(--primary); }
@@ -717,6 +737,11 @@
           </button>
         </li>
         <li>
+          <button type="button" onclick="cadangkanSekarang(); closeMobileNav();">
+            <span class="ico">&#128190;</span> <span class="lbl">Cadangkan Data Sekarang</span>
+          </button>
+        </li>
+        <li>
           <button type="button" onclick="openModalPassword(); closeMobileNav();">
             <span class="ico">&#128274;</span> <span class="lbl">Ganti Password</span>
           </button>
@@ -783,6 +808,15 @@
 
       <div class="warn-banner" id="dupBanner"></div>
       <div class="warn-banner" id="konflikBanner"></div>
+      <div class="warn-banner" id="dqBar"></div>
+
+      <details class="card-panel" id="dqPanel">
+        <summary class="panel-head">
+          <h3 class="panel-title">&#128269; Kelengkapan Data</h3>
+          <span class="sync-badge" id="dqBadge">-</span>
+        </summary>
+        <div class="panel-body"><div class="dq-list" id="dqList"></div></div>
+      </details>
 
       <details class="card-panel" id="sesiPanel">
         <summary class="panel-head">
@@ -814,6 +848,7 @@
                 <option value="">-- Semua --</option>
                 <option value="hadir">Sudah hadir</option>
                 <option value="belum">Belum hadir</option>
+                <option value="mundur">Mundur</option>
               </select>
             </div>
             <div style="display:flex;gap:6px">
@@ -998,6 +1033,7 @@
       <div class="modal-foot">
         <button id="btnCheckInModal" class="btn-action btn-presensi" type="button" onclick="presensiModal()">&#9989; Presensi / Hadirkan Peserta</button>
         <button id="btnBatalHadir" class="btn-action btn-danger" type="button" onclick="batalPresensiModal()" style="display:none">&#8617;&#65039; Batalkan Presensi</button>
+        <button id="btnMundur" class="btn-action btn-danger" type="button" onclick="mundurModal()">&#9940; Tandai Mundur</button>
         <button class="btn-action btn-plain" type="button" onclick="closeModal('modalDetail')">Tutup</button>
       </div>
     </div>
@@ -1136,6 +1172,7 @@
         <label class="abs-opt"><input type="checkbox" id="ckIsi" checked> Isi kolom Keterangan dengan catatan jadwal peserta</label>
         <label class="abs-opt"><input type="checkbox" id="ckTandai" checked> Beri warna kuning pada baris peserta yang punya catatan</label>
         <label class="abs-opt"><input type="checkbox" id="ckPerHal"> Satu pewawancara per halaman</label>
+        <label class="abs-opt"><input type="checkbox" id="ckMundur" checked onchange="ckUpdate()"> Tampilkan peserta yang mundur (baris merah, keterangan berisi alasan)</label>
       </div>
 
       <div id="ckInfo" style="font-size:12px;font-weight:600;color:#334155;min-height:16px"></div>
@@ -1172,6 +1209,7 @@
           </div>
           <label class="abs-opt" style="padding-bottom:8px"><input type="checkbox" id="absSplit" checked onchange="absUpdate()"> Satu halaman per gelombang / sesi</label>
         </div>
+        <label class="abs-opt"><input type="checkbox" id="absMundur" onchange="absUpdate()"> Sertakan peserta yang mundur (baris diberi warna merah muda)</label>
       </div>
 
       <div class="abs-block">
@@ -1242,6 +1280,8 @@
     var CUR_PAGE = 1;
     var CUR = '';
     var EXTRA_FILTER = '';
+    var DQ_FILTER = '';
+    var BACKUP_BUSY = false;
     var Q = { list: [], i: 0, who: 'ayah' };
     var H1 = { list: [], ymd: '' };
     var H1_SENT = {};
@@ -1327,6 +1367,7 @@
         else if (act === 'wa') sendWA(r, b.getAttribute('data-who'));
         else if (act === 'catatan') openCatatan(r);
         else if (act === 'hadir') doCheckIn(r);
+        else if (act === 'batalmundur') { if (confirm('Batalkan status mundur untuk ' + r.nama + '?')) setMundur(r, false, ''); }
       });
       tb.addEventListener('change', function (e) {
         var s = e.target;
@@ -1347,6 +1388,10 @@
       $('modalBody').addEventListener('click', function (e) {
         var b = e.target.closest('[data-copy]'); if (!b) return;
         copyText(b.getAttribute('data-copy'), b.getAttribute('data-label'));
+      });
+      $('dqList').addEventListener('click', function (e) {
+        var row = e.target.closest('[data-dq]'); if (!row) return;
+        dqPilih(row.getAttribute('data-dq'));
       });
       $('sesiChart').addEventListener('click', function (e) {
         var row = e.target.closest('[data-gel]'); if (!row) return;
@@ -1479,6 +1524,7 @@
 
     function cmp(a, b) { return String(a == null ? '' : a).localeCompare(String(b == null ? '' : b), 'id', { numeric: true, sensitivity: 'base' }); }
     function isHadir(r) { return /hadir/i.test(r.hadir || ''); }
+    function isMundur(r) { return /mundur/i.test(r.mundur || ''); }
     function statusKey(v) {
       var s = String(v || '').toLowerCase();
       if (s.indexOf('belum') === 0) return 'Belum';
@@ -1507,6 +1553,7 @@
       $('filterStatusWA').value = '';
       $('filterHadir').value = '';
       EXTRA_FILTER = '';
+      DQ_FILTER = '';
       $('btnFilterCatatan').classList.remove('active-chip');
       $('btnFilterH1').classList.remove('active-chip');
       setActiveKpi('kpiAll');
@@ -1590,6 +1637,7 @@
         populateDropdowns();
         updateStats();
         renderKonflik();
+        renderDQ();
         filterData();
       }, function (err) {
         $('tableBody').innerHTML = '<tr><td colspan="5" class="err">Gagal memuat data: ' + esc(err && err.message ? err.message : err) + '</td></tr>';
@@ -1597,15 +1645,16 @@
     }
 
     function updateStats() {
-      var cek = 0, kartu = 0, siap = 0, hadir = 0, cat = 0;
+      var cek = 0, kartu = 0, siap = 0, hadir = 0, cat = 0, mundurN = 0;
       ROWS.forEach(function (r) {
+        if (isMundur(r)) { mundurN++; return; }
         if (r.cek) cek++;
         if (r.kartu) kartu++;
         if (statusKey(r.statusRespon) === 'SIAP') siap++;
         if (isHadir(r)) hadir++;
         if (r.catatan) cat++;
       });
-      var tot = ROWS.length;
+      var tot = ROWS.length - mundurN;
       var pct = tot ? Math.round((hadir / tot) * 100) : 0;
 
       $('statTotal').textContent = tot;
@@ -1616,7 +1665,7 @@
       $('statCatatanCount').textContent = cat;
 
       $('hadirBar').style.width = pct + '%';
-      $('hadirPctText').textContent = pct + '% (' + hadir + '/' + tot + ')';
+      $('hadirPctText').textContent = pct + '% (' + hadir + '/' + tot + ')' + (mundurN ? ' \u00B7 ' + mundurN + ' mundur' : '');
       renderSesiChart();
     }
 
@@ -1682,7 +1731,9 @@
         if (sw === 'terkirim' && sr !== 'Terkirim') return false;
         if (sw === 'belum_siap' && sr === 'SIAP') return false;
         if (sh === 'hadir' && !isHadir(r)) return false;
-        if (sh === 'belum' && isHadir(r)) return false;
+        if (sh === 'belum' && (isHadir(r) || isMundur(r))) return false;
+        if (sh === 'mundur' && !isMundur(r)) return false;
+        if (DQ_FILTER && !dqTest(DQ_FILTER, r)) return false;
         return true;
       });
 
@@ -1700,6 +1751,7 @@
         return c || cmp(a.no, b.no);
       });
       renderTable();
+      dqUpdateBar();
     }
 
     function changePageSize(val) {
@@ -1733,8 +1785,10 @@
         return '<option value="' + o[0] + '"' + (sk === o[0] ? ' selected' : '') + '>' + o[1] + '</option>';
       }).join('') + '</select>';
 
-      var sudah = isHadir(r);
-      var hadir = sudah
+      var sudah = isHadir(r), mnd = isMundur(r);
+      var hadir = mnd
+        ? '<span class="badge badge-mundur" title="' + esc((r.alasanMundur ? r.alasanMundur + ' \u2014 ' : '') + r.mundur) + '">&#9940; Mundur</span>'
+        : sudah
         ? '<span class="badge badge-success" title="' + esc(r.hadir) + '">&#10003; ' + esc(hadirShort(r.hadir)) + '</span>'
         : '<span class="badge badge-pending">Belum hadir</span>';
 
@@ -1746,7 +1800,7 @@
         ? '<div class="pw-info" title="Ortu: ' + esc(r.pOrtu || '-') + ' | Murid: ' + esc(r.pMurid || '-') + '"><b>Ortu:</b> ' + esc(r.pOrtu || '-') + ' &middot; <b>Murid:</b> ' + esc(r.pMurid || '-') + '</div>'
         : '<div class="pw-info" style="color:#94a3b8">Pewawancara belum diisi</div>';
 
-      return '<tr>' +
+      return '<tr' + (mnd ? ' class="row-mundur"' : '') + '>' +
         '<td class="cell-peserta">' +
           '<div class="nama-siswa">' + esc(r.nama) + '</div>' +
           '<div class="asal-sek"><span class="no-id">' + no + '</span> &middot; ' + esc(r.sekolah) + '</div>' +
@@ -1763,9 +1817,10 @@
         '<td><div class="action-row nowrap">' +
           '<button class="btn-action btn-ghost btn-ico" data-act="detail" data-no="' + no + '" title="Detail peserta">&#128065;</button>' +
           '<button class="btn-action btn-ghost btn-ico" data-act="jadwal" data-no="' + no + '" title="Lihat / cetak kartu tes">&#128197;</button>' +
-          (!sudah ? '<button class="btn-action btn-presensi" data-act="hadir" data-no="' + no + '" title="Catat kehadiran">&#10003; Hadir</button>' : '') +
-          '<button class="btn-action btn-wa-yanda" data-act="wa" data-who="ayah" data-no="' + no + '"' + (r.waAyahN ? ' title="Kirim WA ke Yanda"' : ' disabled title="Nomor Ayah tidak tersedia"') + '>&#128172; Yanda</button>' +
-          '<button class="btn-action btn-wa-bunda" data-act="wa" data-who="ibu" data-no="' + no + '"' + (r.waIbuN ? ' title="Kirim WA ke Bunda"' : ' disabled title="Nomor Ibu tidak tersedia"') + '>&#128172; Bunda</button>' +
+          (mnd ? '<button class="btn-action btn-plain" data-act="batalmundur" data-no="' + no + '" title="Batalkan status mundur">&#8617; Batal mundur</button>' : '') +
+          (!sudah && !mnd ? '<button class="btn-action btn-presensi" data-act="hadir" data-no="' + no + '" title="Catat kehadiran">&#10003; Hadir</button>' : '') +
+          '<button class="btn-action btn-wa-yanda" data-act="wa" data-who="ayah" data-no="' + no + '"' + (r.waAyahN && !mnd ? ' title="Kirim WA ke Yanda"' : ' disabled title="' + (mnd ? 'Peserta mundur' : 'Nomor Ayah tidak tersedia') + '"') + '>&#128172; Yanda</button>' +
+          '<button class="btn-action btn-wa-bunda" data-act="wa" data-who="ibu" data-no="' + no + '"' + (r.waIbuN && !mnd ? ' title="Kirim WA ke Bunda"' : ' disabled title="' + (mnd ? 'Peserta mundur' : 'Nomor Ibu tidak tersedia') + '"') + '>&#128172; Bunda</button>' +
         '</div></td>' +
       '</tr>';
     }
@@ -1848,6 +1903,7 @@
     function openRekapSekolah() {
       var map = Object.create(null);
       ROWS.forEach(function (r) {
+        if (isMundur(r)) return;
         var sek = (r.sekolah && r.sekolah !== '-') ? r.sekolah : '(Tidak tercantum)';
         if (!map[sek]) map[sek] = { nama: sek, raw: r.sekolah, total: 0, hadir: 0, siap: 0 };
         map[sek].total++;
@@ -1888,7 +1944,7 @@
     function renderKiosk() {
       var tok = searchTokens($('kioskInput').value), q = tok.length > 0;
       _kioskMatches = ROWS.filter(function (r) {
-        if (!q) return !isHadir(r);
+        if (!q) return !isHadir(r) && !isMundur(r);
         return searchMatch(rowIdx(r), tok);
       }).slice(0, 30);
 
@@ -1907,7 +1963,9 @@
             '<div style="font-size:11.5px;color:#64748b">' + esc(r.sekolah) + '</div>' +
           '</div>' +
           '<div>' +
-            (sudah
+            (isMundur(r)
+              ? '<span class="badge badge-mundur" style="font-size:12px;padding:6px 10px">&#9940; Mundur</span>'
+              : sudah
               ? '<span class="badge badge-success" style="font-size:12px;padding:6px 10px">' + esc(r.hadir) + '</span>'
               : '<button type="button" class="kiosk-btn" data-kiosk-no="' + esc(r.no) + '">&#9989; Catat Hadir</button>') +
           '</div>' +
@@ -1916,7 +1974,7 @@
     }
 
     function onKioskKey(e) {
-      if (e.key === 'Enter' && _kioskMatches.length === 1 && !isHadir(_kioskMatches[0])) {
+      if (e.key === 'Enter' && _kioskMatches.length === 1 && !isHadir(_kioskMatches[0]) && !isMundur(_kioskMatches[0])) {
         doCheckIn(_kioskMatches[0], function () {
           $('kioskInput').value = '';
           $('kioskInput').focus();
@@ -1945,7 +2003,7 @@
       (r.jadwal || []).forEach(function (j) { items.push([j.nama, (j.tgl || '-') + ' (' + (j.jam || '-') + ')']); });
       items.push(['Pewawancara Ortu', r.pOrtu || '-'], ['Pewawancara Murid', r.pMurid || '-'],
         ['Status Respon WA', r.statusRespon || 'Belum Merespon'], ['Waktu Respon WA', r.tglRespon || '-'],
-        ['Status Kehadiran', r.hadir || 'Belum'], ['Terakhir Cek Jadwal', r.cek || 'Belum'], ['Terakhir Cetak Kartu', r.kartu || 'Belum'], ['Catatan Jadwal', r.catatan || '-']);
+        ['Status Kehadiran', r.hadir || 'Belum'], ['Status Mundur', r.mundur ? (r.mundur + (r.alasanMundur ? ' \u2014 ' + r.alasanMundur : '')) : 'Tidak'], ['Terakhir Cek Jadwal', r.cek || 'Belum'], ['Terakhir Cetak Kartu', r.kartu || 'Belum'], ['Catatan Jadwal', r.catatan || '-']);
       $('modalBody').innerHTML = items.map(function (k) {
         var val = k[1] || '-';
         var isCopyable = (k[0].indexOf('No.') === 0 && val !== '-');
@@ -1958,8 +2016,11 @@
     }
 
     function refreshDetailButtons(r) {
-      $('btnCheckInModal').style.display = isHadir(r) ? 'none' : '';
+      var mnd = isMundur(r);
+      $('btnCheckInModal').style.display = (isHadir(r) || mnd) ? 'none' : '';
       $('btnBatalHadir').style.display = isHadir(r) ? '' : 'none';
+      $('btnMundur').style.display = isHadir(r) ? 'none' : '';
+      $('btnMundur').innerHTML = mnd ? '&#8617; Batalkan Mundur' : '&#9940; Tandai Mundur';
     }
 
     function presensiModal() {
@@ -2061,7 +2122,7 @@
       var only = $('qOnlyUnsent').checked;
       Q.list = VIEW.filter(function (r) {
         var p = (Q.who === 'ibu') ? r.waIbuN : r.waAyahN;
-        return p && (!only || statusKey(r.statusRespon) === 'Belum');
+        return p && !isMundur(r) && (!only || statusKey(r.statusRespon) === 'Belum');
       });
       Q.i = 0;
       renderQueue();
@@ -2113,12 +2174,12 @@
     }
 
     var EXPORT_HEADERS = ['No. Calon Murid', 'Nama Calon Murid', 'Asal Sekolah', 'Gelombang', 'Sesi', 'No. WA Ayah', 'No. WA Ibu',
-      'Pewawancara Ortu', 'Pewawancara Murid', 'Status Respon WA', 'Waktu Respon WA', 'Status Kehadiran', 'Terakhir Cek Jadwal', 'Terakhir Cetak Kartu', 'Catatan Jadwal'];
+      'Pewawancara Ortu', 'Pewawancara Murid', 'Status Respon WA', 'Waktu Respon WA', 'Status Kehadiran', 'Terakhir Cek Jadwal', 'Terakhir Cetak Kartu', 'Catatan Jadwal', 'Status Mundur', 'Alasan Mundur'];
 
     function exportMatrix(rows) {
       return rows.map(function (r) {
         return [r.no, r.nama, r.sekolah, r.gel || '-', r.sesi || '-', r.waAyah || '-', r.waIbu || '-',
-          r.pOrtu || '-', r.pMurid || '-', r.statusRespon || 'Belum', r.tglRespon || '-', r.hadir || 'Belum', r.cek || 'Belum', r.kartu || 'Belum', r.catatan || '-'];
+          r.pOrtu || '-', r.pMurid || '-', r.statusRespon || 'Belum', r.tglRespon || '-', r.hadir || 'Belum', r.cek || 'Belum', r.kartu || 'Belum', r.catatan || '-', r.mundur || '-', r.alasanMundur || '-'];
       });
     }
 
@@ -2138,9 +2199,127 @@
     function downloadXls(all) {
       var rows = all ? ROWS : VIEW;
       if (!rows.length) { toast('Tidak ada data yang sesuai untuk diunduh.', 'err'); return; }
-      var widths = [16, 26, 28, 10, 8, 16, 16, 24, 24, 14, 18, 22, 18, 18, 36];
+      var widths = [16, 26, 28, 10, 8, 16, 16, 24, 24, 14, 18, 22, 18, 18, 36, 22, 28];
       var blob = buildXlsx(EXPORT_HEADERS, exportMatrix(rows), 'Data SPMB', widths);
       saveBlob([blob], XLSX_MIME, 'Data_SPMB_ASBP_' + (all ? 'Semua_Data' : 'Hasil_Filter') + '_' + dateStamp() + '.xlsx');
+    }
+
+    /* ---------- Status mundur ---------- */
+    function setMundur(r, aktif, alasan, done) {
+      api('setStatusMundur', [r.no, aktif, alasan || ''], function (res) {
+        if (res && res.success) {
+          r.mundur = res.status || '';
+          r.alasanMundur = res.alasan || '';
+          toast(aktif ? r.nama + ' ditandai mundur.' : 'Status mundur dibatalkan.', 'ok');
+          updateStats(); renderKonflik(); renderDQ();
+          var pg = CUR_PAGE; filterData();
+          if (pg > 1) { CUR_PAGE = pg; renderTable(); }
+          if (done) done(true);
+        } else {
+          toast('Gagal memperbarui status mundur: ' + (res && res.message ? res.message : 'error'), 'err');
+          if (done) done(false);
+        }
+      }, function (err) {
+        toast('Gagal memperbarui status mundur: ' + (err && err.message ? err.message : err), 'err');
+        if (done) done(false);
+      });
+    }
+
+    function mundurModal() {
+      var r = BYNO[CUR]; if (!r) return;
+      if (isMundur(r)) {
+        if (!confirm('Batalkan status mundur untuk ' + r.nama + '?')) return;
+        setMundur(r, false, '', function () { openDetail(r); });
+        return;
+      }
+      var alasan = window.prompt('Tandai ' + r.nama + ' sebagai mundur.\nAlasan (boleh dikosongkan):', 'Mengundurkan diri');
+      if (alasan === null) return;
+      setMundur(r, true, alasan, function () { openDetail(r); });
+    }
+
+    /* ---------- Kelengkapan data ---------- */
+    var DQ_SEK_VAR = Object.create(null);
+    function dqSekKey(s) { return String(s || '').toLowerCase().replace(/[^a-z0-9]/g, ''); }
+    function dqMiss(r, id) {
+      var j = (r.jadwal || []).filter(function (x) { return x.id === id; })[0];
+      return !j || !j.tgl || !j.jam || !j.tempat;
+    }
+    var DQ = [
+      { k: 'tanpa_wa', label: 'Tanpa nomor WhatsApp yang valid', test: function (r) { return !r.waAyahN && !r.waIbuN; } },
+      { k: 'wa_salah', label: 'Nomor WhatsApp terisi tetapi tidak terbaca', test: function (r) { return (r.waAyah && !r.waAyahN) || (r.waIbu && !r.waIbuN); } },
+      { k: 'tanpa_gelsesi', label: 'Gelombang atau sesi kosong', test: function (r) { return !r.gel || !r.sesi; } },
+      { k: 'tanpa_po', label: 'Pewawancara orang tua belum diisi', test: function (r) { return !r.pOrtu; } },
+      { k: 'tanpa_pm', label: 'Pewawancara calon murid belum diisi', test: function (r) { return !r.pMurid; } },
+      { k: 'jadwal_kurang', label: 'Jadwal tes belum lengkap (tanggal, jam, atau tempat kosong)',
+        test: function (r) { return ['tm', 'psikotes', 'motorik', 'akademik'].some(function (id) { return dqMiss(r, id); }); } },
+      { k: 'wo_kurang', label: 'Jadwal wawancara orang tua belum lengkap', test: function (r) { return dqMiss(r, 'wawancara_ortu'); } },
+      { k: 'wm_kurang', label: 'Jadwal wawancara calon murid belum lengkap', test: function (r) { return dqMiss(r, 'wawancara_murid'); } },
+      { k: 'sekolah_beda', label: 'Penulisan asal sekolah tidak seragam', test: function (r) { return !!DQ_SEK_VAR[dqSekKey(r.sekolah)]; } }
+    ];
+    function dqTest(k, r) {
+      var c = DQ.filter(function (x) { return x.k === k; })[0];
+      return c ? !!c.test(r) : true;
+    }
+
+    function renderDQ() {
+      var aktif = ROWS.filter(function (r) { return !isMundur(r); });
+      var seen = Object.create(null);
+      aktif.forEach(function (r) {
+        if (!r.sekolah || r.sekolah === '-') return;
+        var k = dqSekKey(r.sekolah); if (!k) return;
+        (seen[k] = seen[k] || {})[r.sekolah] = 1;
+      });
+      DQ_SEK_VAR = Object.create(null);
+      var contoh = [];
+      Object.keys(seen).forEach(function (k) {
+        var v = Object.keys(seen[k]);
+        if (v.length > 1) { DQ_SEK_VAR[k] = true; contoh.push(v.join(' / ')); }
+      });
+      var masalah = 0;
+      $('dqList').innerHTML = DQ.map(function (c) {
+        var n = aktif.filter(c.test).length;
+        if (n) masalah++;
+        return '<div class="dq-row ' + (n ? 'bad' : 'ok') + '"' + (n ? ' data-dq="' + c.k + '" title="Klik untuk menampilkan peserta ini di tabel"' : '') + '>' +
+          '<span class="dq-ico">' + (n ? '⚠️' : '✅') + '</span><span>' + esc(c.label) + '</span>' +
+          '<span class="dq-n">' + n + '</span><span style="font-size:11px;color:var(--primary);font-weight:700">' + (n ? 'Lihat' : '') + '</span></div>' +
+          ((n && c.k === 'sekolah_beda') ? '<div class="dq-hint">Contoh: ' + esc(contoh.slice(0, 3).join('; ')) + (contoh.length > 3 ? '; ...' : '') + '</div>' : '');
+      }).join('');
+      var b = $('dqBadge');
+      b.textContent = masalah ? masalah + ' jenis masalah' : 'Lengkap';
+      b.style.background = masalah ? '#FEF3C7' : '#D1FAE5';
+      b.style.color = masalah ? '#92400E' : '#065F46';
+    }
+
+    function dqPilih(k) {
+      resetAllFilters();
+      DQ_FILTER = k;
+      setActiveKpi('');
+      filterData();
+      var t = document.querySelector('.table-container'); if (t && t.scrollIntoView) t.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    function dqUpdateBar() {
+      var bn = $('dqBar');
+      if (!DQ_FILTER) { bn.style.display = 'none'; bn.innerHTML = ''; return; }
+      var c = DQ.filter(function (x) { return x.k === DQ_FILTER; })[0];
+      bn.style.display = 'block';
+      bn.innerHTML = '🔍 Menampilkan <b>' + VIEW.length + '</b> peserta: ' + esc(c ? c.label : DQ_FILTER) +
+        ' <button type="button" class="btn-action btn-plain" style="margin-left:8px;padding:2px 8px" onclick="resetAllFilters()">Tampilkan semua</button>';
+    }
+
+    /* ---------- Cadangan ---------- */
+    function cadangkanSekarang() {
+      if (BACKUP_BUSY) return;
+      BACKUP_BUSY = true;
+      toast('Membuat cadangan spreadsheet... ⏳', 'info');
+      api('cadangkanSekarang', [], function (res) {
+        BACKUP_BUSY = false;
+        if (res && res.success) toast('Cadangan dibuat: ' + res.nama, 'ok');
+        else toast('Gagal membuat cadangan: ' + (res && res.message ? res.message : 'error'), 'err');
+      }, function (err) {
+        BACKUP_BUSY = false;
+        toast('Gagal membuat cadangan: ' + (err && err.message ? err.message : err), 'err');
+      });
     }
 
     /* ---------- Ceklis wawancara cetak ---------- */
@@ -2167,7 +2346,9 @@
 
     function ckItems() {
       var tgl = $('ckTgl').value, pw = $('ckPw').value, gel = $('ckGel').value, sesi = $('ckSesi').value;
+      var inclM = $('ckMundur').checked;
       return ckBase().filter(function (x) {
+        if (!inclM && isMundur(x.r)) return false;
         return (!tgl || x.tglKey === tgl) && (!pw || x.pw === pw) && (!gel || x.r.gel === gel) && (!sesi || x.r.sesi === sesi);
       });
     }
@@ -2196,6 +2377,7 @@
       $('ckIsi').checked = pref.isi !== false;
       $('ckTandai').checked = pref.tandai !== false;
       $('ckPerHal').checked = !!pref.perHal;
+      $('ckMundur').checked = pref.mundur !== false;
       $('ckTgl').value = ''; $('ckPw').value = '';
       $('ckGel').value = $('filterGelombang').value || ''; $('ckSesi').value = $('filterSesi').value || '';
       $('modalCeklis').style.display = 'flex';
@@ -2206,9 +2388,9 @@
 
     function ckUpdate() {
       var items = ckItems();
-      var pws = {}, kurang = 0;
-      items.forEach(function (x) { pws[x.pw || '-'] = 1; if (!x.jam || !x.ruang || !x.pw) kurang++; });
-      var info = items.length + ' peserta, ' + Object.keys(pws).length + ' pewawancara.';
+      var pws = {}, kurang = 0, mundurN = 0;
+      items.forEach(function (x) { pws[x.pw || '-'] = 1; if (!x.jam || !x.ruang || !x.pw) kurang++; if (isMundur(x.r)) mundurN++; });
+      var info = items.length + ' peserta' + (mundurN ? ' (' + mundurN + ' mundur)' : '') + ', ' + Object.keys(pws).length + ' pewawancara.';
       if (!items.length) info = '⚠️ Tidak ada jadwal wawancara pada pilihan ini.';
       else if (kurang) info += ' ⚠️ ' + kurang + ' peserta belum lengkap (jam, ruang, atau pewawancara kosong); tetap dicetak dengan tanda "-".';
       $('ckInfo').textContent = info;
@@ -2218,7 +2400,7 @@
       var items = ckItems();
       if (!items.length) { toast('Tidak ada jadwal wawancara pada pilihan ini.', 'err'); return; }
       var jenis = ckJenis(), isi = $('ckIsi').checked, tandai = $('ckTandai').checked, perHal = $('ckPerHal').checked;
-      lsSet(CK_PREF_KEY, JSON.stringify({ isi: isi, tandai: tandai, perHal: perHal }));
+      lsSet(CK_PREF_KEY, JSON.stringify({ isi: isi, tandai: tandai, perHal: perHal, mundur: $('ckMundur').checked }));
       var judul = jenis === 'murid' ? 'CEKLIS WAWANCARA CALON MURID' : 'CEKLIS WAWANCARA ORANG TUA CALON MURID';
       var kolNama = jenis === 'murid' ? 'Calon murid' : 'Orang tua dari';
 
@@ -2245,7 +2427,7 @@
         'td.c-pw{text-align:center;padding:2px}td.c-ck{text-align:center;font-size:15px;padding:0}' +
         '.v{writing-mode:vertical-rl;transform:rotate(180deg);display:inline-block;white-space:nowrap;font-size:11px}' +
         '.h{font-size:10px;line-height:1.25}' +
-        'tr.cat td.c-nm,tr.cat td.c-wkt{background:#ffff00}';
+        'tr.cat td.c-nm,tr.cat td.c-wkt{background:#ffff00}tr.mnd td.c-nm,tr.mnd td.c-wkt{background:#ff3b3b}';
       var colgroup = '<colgroup><col style="width:9mm"><col><col style="width:30mm"><col style="width:17mm"><col style="width:22mm"><col style="width:14mm"><col style="width:38mm"></colgroup>';
       var thead = '<thead><tr><th>No.</th><th>' + esc(kolNama) + '</th><th>Waktu</th><th>Ruang</th><th>Pewawancara</th><th>Ceklis</th><th>Keterangan</th></tr></thead>';
 
@@ -2258,14 +2440,15 @@
           var n = bl.rows.length;
           var pwCell = (n >= 4) ? '<div class="v">' + esc(bl.pw) + '</div>' : '<div class="h">' + esc(bl.pw) + '</div>';
           var trs = bl.rows.map(function (x, i) {
-            var cat = x.r.catatan || '';
-            return '<tr' + ((tandai && cat) ? ' class="cat"' : '') + '>' +
+            var cat = x.r.catatan || '', mnd = isMundur(x.r);
+            var ket = mnd ? ((x.r.alasanMundur || 'Mengundurkan diri') + ((isi && cat) ? ' | ' + cat : '')) : (isi ? cat : '');
+            return '<tr' + (mnd ? ' class="mnd"' : ((tandai && cat) ? ' class="cat"' : '')) + '>' +
               '<td class="c-no">' + (i + 1) + '</td>' +
               '<td class="c-nm">' + esc(x.r.nama) + '</td>' +
               '<td class="c-wkt">' + esc(x.jam || '-') + '</td>' +
               (i === 0 ? '<td class="c-rg" rowspan="' + n + '">' + esc(bl.ruang) + '</td><td class="c-pw" rowspan="' + n + '">' + pwCell + '</td>' : '') +
               '<td class="c-ck">☐</td>' +
-              '<td class="c-kt">' + esc(isi ? cat : '') + '</td></tr>';
+              '<td class="c-kt">' + esc(ket) + '</td></tr>';
           }).join('');
           return '<tbody class="mulai' + ((perHal && bi > 0) ? ' pb' : '') + '">' + trs + '</tbody>';
         }).join('');
@@ -2362,10 +2545,11 @@
     function absRows() {
       var src = document.querySelector('input[name="absSrc"]:checked').value;
       var list;
-      if (src === 'filter') list = VIEW.slice();
+      var inclM = $('absMundur').checked;
+      if (src === 'filter') list = VIEW.filter(function (r) { return inclM || !isMundur(r); });
       else {
         var g = $('absGel').value, s = $('absSesi').value;
-        list = ROWS.filter(function (r) { return (!g || r.gel === g) && (!s || r.sesi === s); });
+        list = ROWS.filter(function (r) { return (!g || r.gel === g) && (!s || r.sesi === s) && (inclM || !isMundur(r)); });
       }
       var by = $('absSort').value;
       list.sort(function (a, b) {
@@ -2456,6 +2640,7 @@
         'td{border:1px solid #333;padding:0 6px;vertical-align:middle;height:' + rhMm + 'mm;line-height:1.2;word-break:break-word}' +
         '.c-urut{width:9mm;text-align:center;padding:0}.c-box{width:14mm;text-align:center}td.c-box{font-size:16px}td.c-no{white-space:nowrap}' +
         '.c-ttd{width:' + ttdMm + 'mm}.c-ket{width:' + (cols.length > 7 ? 22 : 30) + 'mm}' +
+        'tr.mnd td{background:#fecaca}' +
         '.ft{margin-top:2mm;font-size:9px;color:#666;text-align:right}';
       var stamp = new Date().toLocaleString('id-ID');
       var logo = String(CFG.logo || '').trim();
@@ -2463,8 +2648,8 @@
         var meta = [grp.label, grp.rows.length + ' peserta', note].filter(Boolean).join('  •  ');
         var th = cols.map(function (c) { return '<th' + (c.cls ? ' class="' + c.cls + '"' : '') + '>' + esc(c.head) + '</th>'; }).join('');
         var trs = grp.rows.map(function (r, i) {
-          return '<tr>' + cols.map(function (c) {
-            var v = (c.k === 'urut') ? (i + 1) : (c.manual === 'box' ? '☐' : (c.manual ? '' : c.get(r)));
+          return '<tr' + (isMundur(r) ? ' class="mnd"' : '') + '>' + cols.map(function (c) {
+            var v = (c.k === 'urut') ? (i + 1) : (c.manual === 'box' ? '☐' : (c.manual ? ((c.k === 'ket' && isMundur(r)) ? 'Mundur' : '') : c.get(r)));
             return '<td' + (c.cls ? ' class="' + c.cls + '"' : '') + '>' + esc(v) + '</td>';
           }).join('') + '</tr>';
         }).join('');
@@ -2497,6 +2682,7 @@
     function renderSesiChart() {
       var g = Object.create(null);
       ROWS.forEach(function (r) {
+        if (isMundur(r)) return;
         var k = (r.gel || '-') + '|' + (r.sesi || '-');
         var o = g[k] || (g[k] = { gel: r.gel || '-', sesi: r.sesi || '-', total: 0, hadir: 0, siap: 0 });
         o.total++;
@@ -2550,6 +2736,7 @@
     function h1Peserta(ymd) {
       var out = [];
       ROWS.forEach(function (r) {
+        if (isMundur(r)) return;
         var items = (r.jadwal || []).filter(function (j) { return parseTgl(j.tgl) === ymd; });
         if (items.length) out.push({ r: r, items: items });
       });
