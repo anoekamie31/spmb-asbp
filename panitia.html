@@ -539,6 +539,8 @@
     .cat-box { -webkit-line-clamp: 2; max-width: 190px; }
 
     /* ---------- STATUS MUNDUR ---------- */
+    #tableBody tr.row-dummy td { opacity: .5; }
+    .badge-dummy { background: #E2E8F0; color: #475569; border: 1px solid #CBD5E1; font-size: 9.5px; padding: 0 6px; margin-left: 4px; vertical-align: middle; }
     #tableBody tr.row-mundur td { background: #FEF2F2; }
     #tableBody tr.row-mundur .nama-siswa { text-decoration: line-through; color: #7f1d1d; }
     .badge-mundur { background: #FEE2E2; color: #B91C1C; border: 1px solid #FCA5A5; font-weight: 700; }
@@ -849,6 +851,7 @@
                 <option value="hadir">Sudah hadir</option>
                 <option value="belum">Belum hadir</option>
                 <option value="mundur">Mundur</option>
+                <option value="dummy">Dummy (uji coba)</option>
               </select>
             </div>
             <div style="display:flex;gap:6px">
@@ -1525,6 +1528,7 @@
     function cmp(a, b) { return String(a == null ? '' : a).localeCompare(String(b == null ? '' : b), 'id', { numeric: true, sensitivity: 'base' }); }
     function isHadir(r) { return /hadir/i.test(r.hadir || ''); }
     function isMundur(r) { return /mundur/i.test(r.mundur || ''); }
+    function isDummy(r) { return !!r.dummy; }
     function statusKey(v) {
       var s = String(v || '').toLowerCase();
       if (s.indexOf('belum') === 0) return 'Belum';
@@ -1645,8 +1649,9 @@
     }
 
     function updateStats() {
-      var cek = 0, kartu = 0, siap = 0, hadir = 0, cat = 0, mundurN = 0;
+      var cek = 0, kartu = 0, siap = 0, hadir = 0, cat = 0, mundurN = 0, dummyN = 0;
       ROWS.forEach(function (r) {
+        if (isDummy(r)) { dummyN++; return; }
         if (isMundur(r)) { mundurN++; return; }
         if (r.cek) cek++;
         if (r.kartu) kartu++;
@@ -1654,7 +1659,7 @@
         if (isHadir(r)) hadir++;
         if (r.catatan) cat++;
       });
-      var tot = ROWS.length - mundurN;
+      var tot = ROWS.length - mundurN - dummyN;
       var pct = tot ? Math.round((hadir / tot) * 100) : 0;
 
       $('statTotal').textContent = tot;
@@ -1665,7 +1670,7 @@
       $('statCatatanCount').textContent = cat;
 
       $('hadirBar').style.width = pct + '%';
-      $('hadirPctText').textContent = pct + '% (' + hadir + '/' + tot + ')' + (mundurN ? ' \u00B7 ' + mundurN + ' mundur' : '');
+      $('hadirPctText').textContent = pct + '% (' + hadir + '/' + tot + ')' + (mundurN ? ' \u00B7 ' + mundurN + ' mundur' : '') + (dummyN ? ' \u00B7 ' + dummyN + ' dummy diabaikan' : '');
       renderSesiChart();
     }
 
@@ -1730,9 +1735,10 @@
         if (sw === 'terbaca' && sr !== 'Terbaca') return false;
         if (sw === 'terkirim' && sr !== 'Terkirim') return false;
         if (sw === 'belum_siap' && sr === 'SIAP') return false;
-        if (sh === 'hadir' && !isHadir(r)) return false;
-        if (sh === 'belum' && (isHadir(r) || isMundur(r))) return false;
-        if (sh === 'mundur' && !isMundur(r)) return false;
+        if (sh === 'hadir' && (!isHadir(r) || isDummy(r))) return false;
+        if (sh === 'belum' && (isHadir(r) || isMundur(r) || isDummy(r))) return false;
+        if (sh === 'mundur' && (!isMundur(r) || isDummy(r))) return false;
+        if (sh === 'dummy' && !isDummy(r)) return false;
         if (DQ_FILTER && !dqTest(DQ_FILTER, r)) return false;
         return true;
       });
@@ -1800,9 +1806,10 @@
         ? '<div class="pw-info" title="Ortu: ' + esc(r.pOrtu || '-') + ' | Murid: ' + esc(r.pMurid || '-') + '"><b>Ortu:</b> ' + esc(r.pOrtu || '-') + ' &middot; <b>Murid:</b> ' + esc(r.pMurid || '-') + '</div>'
         : '<div class="pw-info" style="color:#94a3b8">Pewawancara belum diisi</div>';
 
-      return '<tr' + (mnd ? ' class="row-mundur"' : '') + '>' +
+      var rowCls = (mnd ? 'row-mundur ' : '') + (isDummy(r) ? 'row-dummy' : '');
+      return '<tr' + (rowCls.trim() ? ' class="' + rowCls.trim() + '"' : '') + '>' +
         '<td class="cell-peserta">' +
-          '<div class="nama-siswa">' + esc(r.nama) + '</div>' +
+          '<div class="nama-siswa">' + esc(r.nama) + (isDummy(r) ? '<span class="badge badge-dummy" title="Murid dummy: tidak dihitung di total, progres, daftar hadir, dan ceklis">DUMMY</span>' : '') + '</div>' +
           '<div class="asal-sek"><span class="no-id">' + no + '</span> &middot; ' + esc(r.sekolah) + '</div>' +
         '</td>' +
         '<td class="cell-sesi"><div class="gel-tag">Gel ' + esc(r.gel || '-') + ' / Sesi ' + esc(r.sesi || '-') + '</div>' + pw + '</td>' +
@@ -1903,7 +1910,7 @@
     function openRekapSekolah() {
       var map = Object.create(null);
       ROWS.forEach(function (r) {
-        if (isMundur(r)) return;
+        if (isMundur(r) || isDummy(r)) return;
         var sek = (r.sekolah && r.sekolah !== '-') ? r.sekolah : '(Tidak tercantum)';
         if (!map[sek]) map[sek] = { nama: sek, raw: r.sekolah, total: 0, hadir: 0, siap: 0 };
         map[sek].total++;
@@ -1944,6 +1951,7 @@
     function renderKiosk() {
       var tok = searchTokens($('kioskInput').value), q = tok.length > 0;
       _kioskMatches = ROWS.filter(function (r) {
+        if (isDummy(r)) return false;
         if (!q) return !isHadir(r) && !isMundur(r);
         return searchMatch(rowIdx(r), tok);
       }).slice(0, 30);
@@ -2122,7 +2130,7 @@
       var only = $('qOnlyUnsent').checked;
       Q.list = VIEW.filter(function (r) {
         var p = (Q.who === 'ibu') ? r.waIbuN : r.waAyahN;
-        return p && !isMundur(r) && (!only || statusKey(r.statusRespon) === 'Belum');
+        return p && !isMundur(r) && !isDummy(r) && (!only || statusKey(r.statusRespon) === 'Belum');
       });
       Q.i = 0;
       renderQueue();
@@ -2197,7 +2205,7 @@
     }
 
     function downloadXls(all) {
-      var rows = all ? ROWS : VIEW;
+      var rows = (all ? ROWS : VIEW).filter(function (r) { return !isDummy(r); });
       if (!rows.length) { toast('Tidak ada data yang sesuai untuk diunduh.', 'err'); return; }
       var widths = [16, 26, 28, 10, 8, 16, 16, 24, 24, 14, 18, 22, 18, 18, 36, 22, 28];
       var blob = buildXlsx(EXPORT_HEADERS, exportMatrix(rows), 'Data SPMB', widths);
@@ -2262,7 +2270,7 @@
     }
 
     function renderDQ() {
-      var aktif = ROWS.filter(function (r) { return !isMundur(r); });
+      var aktif = ROWS.filter(function (r) { return !isMundur(r) && !isDummy(r); });
       var seen = Object.create(null);
       aktif.forEach(function (r) {
         if (!r.sekolah || r.sekolah === '-') return;
@@ -2335,6 +2343,7 @@
     function ckBase() {
       var id = ckJenis() === 'murid' ? 'wawancara_murid' : 'wawancara_ortu', out = [];
       ROWS.forEach(function (r) {
+        if (isDummy(r)) return;
         var j = (r.jadwal || []).filter(function (x) { return x.id === id; })[0];
         var pw = ckJenis() === 'murid' ? r.pMurid : r.pOrtu;
         if (!j || !(j.tgl || j.jam || j.tempat || pw)) return;
@@ -2546,10 +2555,10 @@
       var src = document.querySelector('input[name="absSrc"]:checked').value;
       var list;
       var inclM = $('absMundur').checked;
-      if (src === 'filter') list = VIEW.filter(function (r) { return inclM || !isMundur(r); });
+      if (src === 'filter') list = VIEW.filter(function (r) { return !isDummy(r) && (inclM || !isMundur(r)); });
       else {
         var g = $('absGel').value, s = $('absSesi').value;
-        list = ROWS.filter(function (r) { return (!g || r.gel === g) && (!s || r.sesi === s) && (inclM || !isMundur(r)); });
+        list = ROWS.filter(function (r) { return !isDummy(r) && (!g || r.gel === g) && (!s || r.sesi === s) && (inclM || !isMundur(r)); });
       }
       var by = $('absSort').value;
       list.sort(function (a, b) {
@@ -2682,7 +2691,7 @@
     function renderSesiChart() {
       var g = Object.create(null);
       ROWS.forEach(function (r) {
-        if (isMundur(r)) return;
+        if (isMundur(r) || isDummy(r)) return;
         var k = (r.gel || '-') + '|' + (r.sesi || '-');
         var o = g[k] || (g[k] = { gel: r.gel || '-', sesi: r.sesi || '-', total: 0, hadir: 0, siap: 0 });
         o.total++;
@@ -2704,6 +2713,7 @@
     function cariKonflik() {
       var map = Object.create(null);
       ROWS.forEach(function (r) {
+        if (isDummy(r) || isMundur(r)) return;
         (r.jadwal || []).forEach(function (j) {
           if (j.id !== 'wawancara_ortu' && j.id !== 'wawancara_murid') return;
           var ymd = parseTgl(j.tgl), jam = String(j.jam || '').trim();
@@ -2736,7 +2746,7 @@
     function h1Peserta(ymd) {
       var out = [];
       ROWS.forEach(function (r) {
-        if (isMundur(r)) return;
+        if (isMundur(r) || isDummy(r)) return;
         var items = (r.jadwal || []).filter(function (j) { return parseTgl(j.tgl) === ymd; });
         if (items.length) out.push({ r: r, items: items });
       });
