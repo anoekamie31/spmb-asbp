@@ -166,6 +166,21 @@
     .school-title-nav b { color: var(--primary); font-weight: 700; }
 
     .navbar-right { display: flex; align-items: center; gap: 8px; }
+    .nav-search { flex: 1 1 140px; min-width: 120px; max-width: 360px; padding: 8px 12px; border: 1px solid var(--border); border-radius: 7px; font-size: 12.5px; background: var(--bg); }
+    .nav-search:focus { outline: none; border-color: var(--primary); background: #fff; }
+    .nav-progress { display: flex; align-items: center; gap: 8px; font-size: 12px; flex: none; }
+    .nav-progress .progress-track { width: 90px; flex: none; }
+    .nav-left { min-width: 0; flex: 1; }
+    .navbar-right { flex: none; }
+    .nav-pill { white-space: nowrap; }
+    .navbar-right .sync-badge { font-size: 10.5px; padding: 1px 7px; }
+    .nav-pop { display: none; position: fixed; top: 68px; right: 18px; width: min(560px, calc(100vw - 24px)); max-height: calc(100vh - 90px); overflow: auto; z-index: 1040; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; box-shadow: 0 12px 32px rgba(0,0,0,.18); padding: 14px; }
+    .nav-pop.show { display: block; }
+    .nav-pop-title { font-weight: 800; margin-bottom: 10px; font-size: 14px; }
+    .nav-pill.on { border-color: var(--primary); background: var(--bg); }
+    @media (max-width: 1950px) { .hide-wide { display: none; } }
+    @media (max-width: 1600px) { .nav-progress .progress-label { display: none; } }
+    @media (max-width: 1450px) { .nav-progress .progress-track { display: none; } .nav-pill .lbl { display: none; } }
     .nav-pill {
       display: inline-flex; align-items: center; gap: 6px; padding: 7px 12px;
       border-radius: 7px; font-size: 12px; font-weight: 600; color: var(--text);
@@ -317,7 +332,7 @@
 
     /* Filter Bar */
     .filter-row-main {
-      display: grid; grid-template-columns: 1.5fr 1.3fr 0.9fr 0.9fr auto; gap: 10px; align-items: end;
+      display: grid; grid-template-columns: 1.4fr 1fr 1fr auto; gap: 10px; align-items: end;
     }
     .filter-row-adv {
       display: none; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px;
@@ -653,9 +668,21 @@
       <nav class="navbar-custom">
         <div class="nav-left">
           <button type="button" class="sidebar-toggle" onclick="toggleSidebar()" aria-label="Menu">&#9776;</button>
-          <span class="school-title-nav hide-mobile" id="heroSub"><b>SMP Al Azhar Syifa Budi Parahyangan</b></span>
+          <span class="school-title-nav hide-wide" id="heroSub"><b>SMP Al Azhar Syifa Budi Parahyangan</b></span>
+          <input type="text" id="searchKeyword" class="nav-search" placeholder="&#128269; Cari nama, no. peserta, no. WA, catatan..." aria-label="Pencarian Peserta / Catatan" oninput="onSearch()">
+          <div class="nav-progress hide-mobile" title="Progres Kehadiran Tes">
+            <span class="progress-label">Progres</span>
+            <div class="progress-track"><div class="progress-fill" id="hadirBar"></div></div>
+            <span class="progress-pct" id="hadirPctText">0% (0/0)</span>
+          </div>
         </div>
         <div class="navbar-right">
+          <button type="button" class="nav-pill" data-pop="dqPanel" title="Kelengkapan Data">
+            &#128269; <span class="hide-mobile lbl">Kelengkapan</span> <span class="sync-badge" id="dqBadge">-</span>
+          </button>
+          <button type="button" class="nav-pill" data-pop="sesiPanel" title="Kehadiran per Gelombang / Sesi">
+            &#128200; <span class="hide-mobile lbl">Per Sesi</span> <span class="sync-badge" id="sesiCount">0 sesi</span>
+          </button>
           <button type="button" class="nav-pill kiosk" onclick="openKiosk()" title="Mode Meja Registrasi Hari H">
             &#9989; <span>Meja Registrasi</span>
           </button>
@@ -671,6 +698,9 @@
         </div>
       </nav>
     </header>
+
+    <div class="nav-pop" id="dqPanel"><div class="nav-pop-title">&#128269; Kelengkapan Data</div><div class="dq-list" id="dqList"></div></div>
+    <div class="nav-pop" id="sesiPanel"><div class="nav-pop-title">&#128200; Kehadiran per Gelombang / Sesi</div><div class="sesi-chart" id="sesiChart"></div></div>
 
     <div class="sidebar-backdrop" onclick="toggleSidebar(false)"></div>
 
@@ -801,41 +831,14 @@
         </button>
       </div>
 
-      <!-- Visual Progress Kehadiran -->
-      <div class="progress-strip">
-        <span class="progress-label">Progres Kehadiran Tes</span>
-        <div class="progress-track"><div class="progress-fill" id="hadirBar"></div></div>
-        <span class="progress-pct" id="hadirPctText">0% (0/0)</span>
-      </div>
-
       <div class="warn-banner" id="dupBanner"></div>
       <div class="warn-banner" id="konflikBanner"></div>
       <div class="warn-banner" id="dqBar"></div>
-
-      <details class="card-panel" id="dqPanel">
-        <summary class="panel-head">
-          <h3 class="panel-title">&#128269; Kelengkapan Data</h3>
-          <span class="sync-badge" id="dqBadge">-</span>
-        </summary>
-        <div class="panel-body"><div class="dq-list" id="dqList"></div></div>
-      </details>
-
-      <details class="card-panel" id="sesiPanel">
-        <summary class="panel-head">
-          <h3 class="panel-title">&#128200; Kehadiran per Gelombang / Sesi</h3>
-          <span class="sync-badge" id="sesiCount">0 sesi</span>
-        </summary>
-        <div class="panel-body"><div class="sesi-chart" id="sesiChart"></div></div>
-      </details>
 
       <!-- Compact Filter Bar -->
       <div class="card-panel">
         <div class="panel-body">
           <div class="filter-row-main">
-            <div class="filter-group">
-              <label for="searchKeyword">Pencarian Peserta / Catatan</label>
-              <input type="text" id="searchKeyword" placeholder="Cari nama, no. peserta, no. WA, atau isi catatan..." oninput="onSearch()">
-            </div>
             <div class="filter-group">
               <label for="filterSekolah">Asal Sekolah</label>
               <select id="filterSekolah" onchange="filterData()"><option value="">-- Semua Sekolah --</option></select>
@@ -1399,6 +1402,7 @@
       $('sesiChart').addEventListener('click', function (e) {
         var row = e.target.closest('[data-gel]'); if (!row) return;
         var gel = row.getAttribute('data-gel'), sesi = row.getAttribute('data-sesi');
+        closePops();
         resetAllFilters();
         if (gel !== '-') $('filterGelombang').value = gel;
         if (sesi !== '-') $('filterSesi').value = sesi;
@@ -1603,13 +1607,56 @@
       });
     }
 
+    /* ---------- Pengaman pengiriman WhatsApp ----------
+       Aplikasi hanya membuka chat wa.me; pengiriman tetap Anda tekan sendiri di WhatsApp.
+       Pengaman ini mencegah pola yang dianggap spam: pesan beruntun terlalu cepat, terlalu banyak per jam,
+       atau berulang ke nomor yang sama. Catatan disimpan di browser ini saja. */
+    var WA_LOG_KEY = 'spmb_wa_log_v1';
+    function waCfg() {
+      var jeda = parseInt(S.WA_Jeda_Detik, 10); if (!(jeda >= 8)) jeda = 15; if (jeda > 300) jeda = 300;
+      var jam = parseInt(S.WA_Batas_Per_Jam, 10); if (!(jam >= 1)) jam = 30;
+      return { jeda: jeda, perJam: jam, perHari: Math.max(jam * 3, 90) };
+    }
+    function waLogLoad() {
+      var out = [], now = Date.now();
+      try {
+        var a = JSON.parse(lsGet(WA_LOG_KEY) || '[]');
+        if (Array.isArray(a)) a.forEach(function (x) { if (x && x.length === 2 && now - x[0] < 86400000 && now >= x[0]) out.push(x); });
+      } catch (e) {}
+      return out;
+    }
+    function waCatat(phone) {
+      var log = waLogLoad(); log.push([Date.now(), phone]);
+      lsSet(WA_LOG_KEY, JSON.stringify(log.slice(-400)));
+      return log;
+    }
+    function waGuard(phone) {
+      var c = waCfg(), now = Date.now(), log = waLogLoad();
+      var last = log.length ? log[log.length - 1][0] : 0;
+      var tunggu = Math.ceil((c.jeda * 1000 - (now - last)) / 1000);
+      if (last && tunggu > 0) {
+        toast('Tunggu ' + tunggu + ' detik lagi sebelum pesan berikutnya. Jeda ini mencegah WhatsApp menganggap pengiriman sebagai spam.', 'err');
+        return false;
+      }
+      var dupe = log.filter(function (x) { return x[1] === phone && now - x[0] < 3600000; })[0];
+      if (dupe && !confirm('Nomor ini sudah dikirimi pesan ' + Math.max(1, Math.round((now - dupe[0]) / 60000)) + ' menit lalu. Kirim lagi?')) return false;
+      var jam = log.filter(function (x) { return now - x[0] < 3600000; }).length;
+      if (jam >= c.perJam && !confirm('Sudah ' + jam + ' pesan dalam 1 jam terakhir. Pengiriman beruntun dalam jumlah besar berisiko membuat nomor WhatsApp dibatasi. Disarankan istirahat 30-60 menit.\n\nTetap kirim?')) return false;
+      if (log.length >= c.perHari && !confirm('Sudah ' + log.length + ' pesan dalam 24 jam terakhir. Sebaiknya lanjutkan besok.\n\nTetap kirim?')) return false;
+      return true;
+    }
+
     function sendWA(r, who, opts) {
       if (!r) return;
       var phone = (who === 'ibu') ? r.waIbuN : r.waAyahN;
       if (!phone) { toast('Nomor WhatsApp ' + (who === 'ibu' ? 'Ibu' : 'Ayah') + ' tidak tersedia / tidak valid.', 'err'); return false; }
+      if (!waGuard(phone)) return false;
       var url = 'https://wa.me/' + phone + '?text=' + encodeURIComponent(buildMessage((opts && opts.template) || S.Template_WA, r, who, opts && opts.extra));
       var w = window.open(url, '_blank');
       if (!w) { toast('Pop-up diblokir browser. Izinkan pop-up lalu coba lagi.', 'err'); return false; }
+      var log = waCatat(phone), now = Date.now();
+      var perJam = log.filter(function (x) { return now - x[0] < 3600000; }).length;
+      toast('Chat WhatsApp dibuka. Tekan Kirim di WhatsApp. (' + perJam + ' pesan dalam 1 jam terakhir)', 'ok');
       if (statusKey(r.statusRespon) === 'Belum') gantiStatus(r, 'Terkirim');
       return true;
     }
@@ -2298,7 +2345,25 @@
       b.style.color = masalah ? '#92400E' : '#065F46';
     }
 
+    function closePops() {
+      var a = document.querySelectorAll('.nav-pop.show'), b = document.querySelectorAll('.nav-pill.on');
+      Array.prototype.forEach.call(a, function (e) { e.classList.remove('show'); });
+      Array.prototype.forEach.call(b, function (e) { e.classList.remove('on'); });
+    }
+    document.addEventListener('click', function (e) {
+      var btn = e.target.closest ? e.target.closest('[data-pop]') : null;
+      if (btn) {
+        var el = $(btn.getAttribute('data-pop')), was = el.classList.contains('show');
+        closePops();
+        if (!was) { el.classList.add('show'); btn.classList.add('on'); }
+        return;
+      }
+      if (!e.target.closest('.nav-pop')) closePops();
+    });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closePops(); });
+
     function dqPilih(k) {
+      closePops();
       resetAllFilters();
       DQ_FILTER = k;
       setActiveKpi('');
