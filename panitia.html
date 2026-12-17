@@ -166,7 +166,7 @@
     .school-title-nav b { color: var(--primary); font-weight: 700; }
 
     .navbar-right { display: flex; align-items: center; gap: 8px; }
-    .nav-search { flex: 1 1 140px; min-width: 120px; max-width: 360px; padding: 8px 12px; border: 1px solid var(--border); border-radius: 7px; font-size: 12.5px; background: var(--bg); }
+    .nav-search { flex: 1 1 120px; min-width: 90px; max-width: 360px; padding: 8px 12px; border: 1px solid var(--border); border-radius: 7px; font-size: 12.5px; background: var(--bg); }
     .nav-search:focus { outline: none; border-color: var(--primary); background: #fff; }
     .nav-progress { display: flex; align-items: center; gap: 8px; font-size: 12px; flex: none; }
     .nav-progress .progress-track { width: 90px; flex: none; }
@@ -180,7 +180,12 @@
     .nav-pill.on { border-color: var(--primary); background: var(--bg); }
     @media (max-width: 1950px) { .hide-wide { display: none; } }
     @media (max-width: 1600px) { .nav-progress .progress-label { display: none; } }
-    @media (max-width: 1450px) { .nav-progress .progress-track { display: none; } .nav-pill .lbl { display: none; } }
+    @media (max-width: 1700px) { .nav-pill .lbl { display: none; } }
+    @media (max-width: 1450px) { .nav-progress .progress-track { display: none; } }
+    .hadir-ket { color: var(--muted); font-size: 12px; cursor: help; }
+    .navbar-custom { padding: 0 12px; gap: 10px; }
+    .nav-left { overflow: hidden; }
+    .navbar-right { gap: 6px; }
     .nav-pill {
       display: inline-flex; align-items: center; gap: 6px; padding: 7px 12px;
       border-radius: 7px; font-size: 12px; font-weight: 600; color: var(--text);
@@ -673,7 +678,7 @@
           <div class="nav-progress hide-mobile" title="Progres Kehadiran Tes">
             <span class="progress-label">Progres</span>
             <div class="progress-track"><div class="progress-fill" id="hadirBar"></div></div>
-            <span class="progress-pct" id="hadirPctText">0% (0/0)</span>
+            <span class="progress-pct" id="hadirPctText">0% (0/0)</span><span id="hadirKet" class="hadir-ket"></span>
           </div>
         </div>
         <div class="navbar-right">
@@ -686,14 +691,14 @@
           <button type="button" class="nav-pill kiosk" onclick="openKiosk()" title="Mode Meja Registrasi Hari H">
             &#9989; <span>Meja Registrasi</span>
           </button>
-          <a href="index.html" target="_blank" rel="noopener noreferrer" class="nav-pill" title="Buka Portal Orang Tua di tab baru">
-            &#127760; <span class="hide-mobile">Portal Orang Tua</span>
+          <a href="index.html" target="_blank" rel="noopener noreferrer" class="nav-pill" title="Portal Orang Tua (tab baru)" aria-label="Portal Orang Tua">
+            &#127760;
           </a>
-          <button type="button" class="nav-pill" onclick="loadDashboard()" title="Muat ulang data">
-            &#128260; <span class="hide-mobile">Refresh</span>
+          <button type="button" class="nav-pill" onclick="loadDashboard()" title="Muat ulang data (Refresh)" aria-label="Refresh">
+            &#128260;
           </button>
-          <button type="button" class="nav-pill logout" onclick="doLogout()">
-            &#128682; <span class="hide-mobile">Logout</span>
+          <button type="button" class="nav-pill logout" onclick="doLogout()" title="Logout" aria-label="Logout">
+            &#128682;
           </button>
         </div>
       </nav>
@@ -1717,7 +1722,10 @@
       $('statCatatanCount').textContent = cat;
 
       $('hadirBar').style.width = pct + '%';
-      $('hadirPctText').textContent = pct + '% (' + hadir + '/' + tot + ')' + (mundurN ? ' \u00B7 ' + mundurN + ' mundur' : '') + (dummyN ? ' \u00B7 ' + dummyN + ' dummy diabaikan' : '');
+      $('hadirPctText').textContent = pct + '% (' + hadir + '/' + tot + ')';
+      var ket = (mundurN ? mundurN + ' mundur' : '') + (mundurN && dummyN ? ' \u00B7 ' : '') + (dummyN ? dummyN + ' dummy diabaikan' : '');
+      $('hadirPctText').parentNode.title = 'Progres Kehadiran Tes' + (ket ? ' (' + ket + ')' : '');
+      $('hadirKet').textContent = ket ? '\u24D8' : '';
       renderSesiChart();
     }
 
