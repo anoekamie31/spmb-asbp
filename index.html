@@ -50,6 +50,10 @@
     }
     .btn-pdf { background-color: #8e24aa; }
     .btn-print { background-color: #2e7d32; }
+    .siap-box { margin-top: 18px; padding: 12px; border: 2px dashed #2e7d32; border-radius: 8px; text-align: center; font-size: 13px; background: #f1f8e9; }
+    .btn-siap { width: 100%; background: #1b5e20; color: #fff; border: none; padding: 13px; border-radius: 8px; font-weight: bold; font-size: 14px; cursor: pointer; margin-top: 8px; }
+    .btn-siap:disabled { opacity: .7; cursor: default; }
+    .btn-siap.done { background: #2e7d32; }
     .btn-pdf:disabled { opacity: .65; cursor: wait; }
     #pdfFallback { display: none; margin-top: 10px; font-size: 13px; text-align: center; color: #0056b3; }
     #loadingText { display: none; text-align: center; margin-top: 15px; color: #00796b; font-weight: bold; }
@@ -63,7 +67,7 @@
   <div class="container">
     <div class="header-box">
       <img id="logoImg" alt="Logo ASBP" onerror="this.style.display='none'">
-      <h2>Layanan Cek Jadwal Tes SPMB</h2>
+      <h2>Layanan Cek Jadwal &amp; Kartu Tes SPMB</h2>
       <p id="subJudul"></p>
     </div>
     <div class="form-group">
@@ -88,6 +92,10 @@
         <tr><td class="label">Gelombang / Sesi</td><td id="resGelSesi">: -</td></tr>
       </table>
       <div id="jadwalList"></div>
+      <div id="siapBox" class="siap-box" style="display:none">
+        <div id="siapText">Mohon konfirmasi bahwa jadwal di atas sudah Bapak/Ibu terima.</div>
+        <button id="btnSiap" class="btn-siap" type="button" onclick="konfirmasiSiap()">&#9989; Konfirmasi SIAP</button>
+      </div>
       <div class="btn-group">
         <button id="btnPdf" class="btn-pdf" type="button" onclick="unduhPDFKartu()">&#128196; Unduh Kartu Tes (PDF)</button>
         <button class="btn-print" type="button" onclick="cetakInstan()">&#128424;&#65039; Cetak Instan (A4)</button>
@@ -183,8 +191,31 @@
              '</div>';
       });
       $('jadwalList').innerHTML = h;
+      setSiap(d.siap ? 'done' : (d.konfirmasiBisa ? 'ready' : 'hide'));
       $('resultArea').style.display = 'block';
       $('resultArea').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    function setSiap(mode) {
+      var box = $('siapBox'), btn = $('btnSiap');
+      box.style.display = mode === 'hide' ? 'none' : 'block';
+      btn.disabled = mode === 'done';
+      btn.classList.toggle('done', mode === 'done');
+      btn.innerHTML = mode === 'done' ? '&#9989; Terkonfirmasi. Terima kasih' : '&#9989; Konfirmasi SIAP';
+      $('siapText').textContent = mode === 'done' ? 'Konfirmasi Anda sudah diterima panitia.' : 'Mohon konfirmasi bahwa jadwal di atas sudah Bapak/Ibu terima.';
+    }
+
+    function konfirmasiSiap() {
+      if (!currentToken) return;
+      var btn = $('btnSiap');
+      btn.disabled = true; btn.textContent = 'Mengirim... \u23F3';
+      callBackend('konfirmasiSiapOrtu', [currentToken], function (res) {
+        if (res && res.success) { if (currentData) currentData.siap = true; setSiap('done'); }
+        else { setSiap('ready'); toast((res && res.message) || 'Gagal mengirim konfirmasi.', 'err'); }
+      }, function () {
+        setSiap('ready');
+        toast('Gagal terhubung ke server. Coba lagi.', 'err');
+      });
     }
 
     function unduhPDFKartu() {
