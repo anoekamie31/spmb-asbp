@@ -260,10 +260,10 @@
       max-width: 100%;
     }
 
-    /* ---------- 5 KPI CARDS ---------- */
+    /* ---------- KPI CARDS ---------- */
     .kpi-grid {
       display: grid;
-      grid-template-columns: repeat(5, minmax(0, 1fr));
+      grid-template-columns: repeat(6, minmax(0, 1fr));
       gap: 12px;
       margin-bottom: 12px;
     }
@@ -298,6 +298,7 @@
     .ico-sky    { background: #E0F2FE; color: #0369A1; }
     .ico-indigo { background: #E0E7FF; color: #4338CA; }
     .ico-teal   { background: #CCFBF1; color: #0F766E; }
+    .ico-wa     { background: #DCFCE7; color: #166534; }
 
     /* ---------- PROGRESS BAR KEHADIRAN ---------- */
     .progress-strip {
@@ -793,7 +794,7 @@
     </aside>
 
     <main class="content-wrapper">
-      <!-- 5 KPI Cards -->
+      <!-- KPI Cards -->
       <div class="kpi-grid">
         <button type="button" class="kpi-card active" id="kpiAll" onclick="quickFilter('all')">
           <div>
@@ -825,6 +826,14 @@
             <div class="kpi-val" id="statKartu">0</div>
           </div>
           <span class="kpi-ico ico-indigo">&#128424;</span>
+        </button>
+
+        <button type="button" class="kpi-card" id="kpiTerkirim" onclick="quickFilter('terkirim')">
+          <div>
+            <div class="kpi-label">Pesan Terkirim</div>
+            <div class="kpi-val" id="statWATerkirim">0</div>
+          </div>
+          <span class="kpi-ico ico-wa">&#128172;</span>
         </button>
 
         <button type="button" class="kpi-card" id="kpiSiap" onclick="quickFilter('siap')">
@@ -1551,7 +1560,7 @@
     function closeModal(id) { $(id).style.display = 'none'; }
 
     function setActiveKpi(activeId) {
-      ['kpiAll', 'kpiHadir', 'kpiCek', 'kpiKartu', 'kpiSiap'].forEach(function (id) {
+      ['kpiAll', 'kpiHadir', 'kpiCek', 'kpiKartu', 'kpiTerkirim', 'kpiSiap'].forEach(function (id) {
         $(id).classList.toggle('active', id === activeId);
       });
     }
@@ -1581,6 +1590,7 @@
 
       if (mode === 'hadir') { $('filterHadir').value = 'hadir'; setActiveKpi('kpiHadir'); }
       else if (mode === 'siap') { $('filterStatusWA').value = 'siap'; setActiveKpi('kpiSiap'); }
+      else if (mode === 'terkirim') { EXTRA_FILTER = 'terkirim'; setActiveKpi('kpiTerkirim'); }
       else if (mode === 'belum_siap') { $('filterStatusWA').value = 'belum_siap'; $('btnFilterH1').classList.add('active-chip'); setActiveKpi(''); }
       else if (mode === 'cek') { EXTRA_FILTER = 'cek'; setActiveKpi('kpiCek'); }
       else if (mode === 'kartu') { EXTRA_FILTER = 'kartu'; setActiveKpi('kpiKartu'); }
@@ -1701,13 +1711,15 @@
     }
 
     function updateStats() {
-      var cek = 0, kartu = 0, siap = 0, hadir = 0, cat = 0, mundurN = 0, dummyN = 0;
+      var cek = 0, kartu = 0, waTerkirim = 0, siap = 0, hadir = 0, cat = 0, mundurN = 0, dummyN = 0;
       ROWS.forEach(function (r) {
         if (isDummy(r)) { dummyN++; return; }
         if (isMundur(r)) { mundurN++; return; }
         if (r.cek) cek++;
         if (r.kartu) kartu++;
-        if (statusKey(r.statusRespon) === 'SIAP') siap++;
+        var statusWA = statusKey(r.statusRespon);
+        if (statusWA === 'Terkirim' || statusWA === 'Terbaca' || statusWA === 'SIAP') waTerkirim++;
+        if (statusWA === 'SIAP') siap++;
         if (isHadir(r)) hadir++;
         if (r.catatan) cat++;
       });
@@ -1718,6 +1730,7 @@
       $('statHadir').textContent = hadir;
       $('statCek').textContent = cek;
       $('statKartu').textContent = kartu;
+      $('statWATerkirim').textContent = waTerkirim;
       $('statResponded').textContent = siap;
       $('statCatatanCount').textContent = cat;
 
@@ -1779,6 +1792,10 @@
         if (EXTRA_FILTER === 'cek' && !r.cek) return false;
         if (EXTRA_FILTER === 'kartu' && !r.kartu) return false;
         if (EXTRA_FILTER === 'ada_catatan' && !r.catatan) return false;
+        if (EXTRA_FILTER === 'terkirim') {
+          var statusTerkirim = statusKey(r.statusRespon);
+          if (statusTerkirim !== 'Terkirim' && statusTerkirim !== 'Terbaca' && statusTerkirim !== 'SIAP') return false;
+        }
         if (kwTok.length && !searchMatch(rowIdx(r), kwTok)) return false;
         if (sek && r.sekolah !== sek) return false;
         if (gel && r.gel !== gel) return false;
