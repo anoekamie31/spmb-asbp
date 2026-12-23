@@ -164,6 +164,11 @@ function toast(msg, type) {
   setTimeout(function () { if (t.parentNode) t.parentNode.removeChild(t); }, type === 'err' ? 6000 : 3200);
 }
 
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('./service-worker.js')
+    .catch(function (err) { console.error('Gagal mendaftarkan service worker:', err); });
+}
+
 /* =========================================================================
    Tanggal, pencarian toleran salah ketik, dan ekspor .xlsx
    ========================================================================= */
